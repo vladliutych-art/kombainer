@@ -31,6 +31,8 @@ const KEYS = {
   settings: "kombainer.settings",
   history: "kombainer.history",
   unitSaved: "kombainer.unitSaved",
+  newsRead: "kombainer.newsRead",
+  newsTodo: "kombainer.newsTodo",
 };
 
 function load<T>(key: string, fallback: T): T {
@@ -77,6 +79,11 @@ interface Store {
   unitSaved: SavedUnit[];
   saveUnit: (u: SavedUnit) => void;
   removeUnit: (id: string) => void;
+  /** Прочитанные изменения площадок и выполненные пункты чек-листа */
+  newsRead: string[];
+  markRead: (ids: string[]) => void;
+  newsTodo: string[];
+  toggleTodo: (id: string) => void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -88,8 +95,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [unitSaved, setUnitSaved] = useState<SavedUnit[]>([]);
+  const [newsRead, setNewsRead] = useState<string[]>([]);
+  const [newsTodo, setNewsTodo] = useState<string[]>([]);
 
   useEffect(() => {
+    setNewsRead(loadArray<string>(KEYS.newsRead));
+    setNewsTodo(loadArray<string>(KEYS.newsTodo));
     setHistory(loadArray<HistoryItem>(KEYS.history));
     setUnitSaved(loadArray<SavedUnit>(KEYS.unitSaved));
     setReports(loadArray<Report>(KEYS.reports));
@@ -128,6 +139,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
   const removeUnit = useCallback(
     (id: string) => setUnitSaved((prev) => prev.filter((x) => x.id !== id)),
+    [],
+  );
+  useEffect(() => {
+    if (ready) save(KEYS.newsRead, newsRead);
+  }, [ready, newsRead]);
+  useEffect(() => {
+    if (ready) save(KEYS.newsTodo, newsTodo);
+  }, [ready, newsTodo]);
+  const markRead = useCallback(
+    (ids: string[]) => setNewsRead((prev) => (ids.every((id) => prev.includes(id)) ? prev : Array.from(new Set([...prev, ...ids])))),
+    [],
+  );
+  const toggleTodo = useCallback(
+    (id: string) => setNewsTodo((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])),
     [],
   );
 
@@ -176,6 +201,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         unitSaved,
         saveUnit,
         removeUnit,
+        newsRead,
+        markRead,
+        newsTodo,
+        toggleTodo,
       }}
     >
       {children}

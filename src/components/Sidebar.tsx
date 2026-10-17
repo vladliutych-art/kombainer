@@ -6,6 +6,8 @@ import { useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Logo } from "./Logo";
 import { MODULES, SETTINGS_MODULE } from "@/lib/modules";
+import { useStore } from "@/lib/store";
+import { relevantChanges } from "@/lib/news";
 
 function NavLink({
   href,
@@ -13,6 +15,7 @@ function NavLink({
   Icon,
   soon,
   beta,
+  badge,
   onClick,
 }: {
   href: string;
@@ -20,6 +23,7 @@ function NavLink({
   Icon: React.ComponentType<{ className?: string }>;
   soon?: boolean;
   beta?: boolean;
+  badge?: number;
   onClick?: () => void;
 }) {
   const path = usePathname();
@@ -39,6 +43,11 @@ function NavLink({
           скоро
         </span>
       )}
+      {!!badge && (
+        <span className="grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1.5 text-[11px] font-bold text-white" aria-label={`Новых: ${badge}`}>
+          {badge}
+        </span>
+      )}
       {beta && (
         <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${active ? "bg-white/20" : "bg-brand-soft text-brand"}`}>
           бета
@@ -51,11 +60,13 @@ function NavLink({
 export function Sidebar() {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  const { ready, settings, reports, newsRead } = useStore();
+  const unreadNews = ready ? relevantChanges(settings, reports).filter((c) => !newsRead.includes(c.id)).length : 0;
 
   const nav = (
     <nav className="flex flex-col gap-1">
       {MODULES.map((m) => (
-        <NavLink key={m.slug} href={m.href} title={m.title} Icon={m.icon} soon={!m.ready} beta={m.beta} onClick={close} />
+        <NavLink key={m.slug} href={m.href} title={m.title} Icon={m.icon} soon={!m.ready} beta={m.beta} badge={m.slug === "news" ? unreadNews : undefined} onClick={close} />
       ))}
       <div className="my-2 border-t border-border" />
       <NavLink href={SETTINGS_MODULE.href} title={SETTINGS_MODULE.title} Icon={SETTINGS_MODULE.icon} onClick={close} />

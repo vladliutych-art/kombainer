@@ -203,6 +203,14 @@ export function commissionImpact(
   return { rows, extra, before, after: before - extra, flips: rows.filter((r) => r.flipsToLoss) };
 }
 
+/** Сколько будут стоить штрафы finePct% от цены на sharePct% заказов площадки. */
+export function fineImpact(products: ProductResult[], marketplace: Marketplace, finePct: number, sharePct: number) {
+  const revenue = products.filter((p) => p.marketplace === marketplace).reduce((a, p) => a + Math.max(0, p.revenue), 0);
+  const before = products.filter((p) => p.marketplace === marketplace).reduce((a, p) => a + p.profit, 0);
+  const extra = (revenue * (sharePct / 100) * finePct) / 100;
+  return { revenue, extra, before, after: before - extra, hasData: revenue > 0 };
+}
+
 export function money(n: number, c: Currency, digits = 0) {
   return (
     n.toLocaleString("ru-RU", {
