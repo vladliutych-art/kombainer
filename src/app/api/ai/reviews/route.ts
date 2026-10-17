@@ -3,6 +3,9 @@ import { ReviewsInput, ReviewsOutput } from "@/lib/ai/schemas";
 import { REVIEWS_SYSTEM, reviewsPrompt } from "@/lib/ai/prompts";
 import { demoReviews } from "@/lib/ai/demo";
 
+// Нейросеть отвечает 10–40 секунд
+export const maxDuration = 60;
+
 export async function POST(req: Request) {
   return runAi({
     req,
@@ -11,6 +14,5 @@ export async function POST(req: Request) {
     system: REVIEWS_SYSTEM,
     prompt: reviewsPrompt,
     demo: demoReviews,
-    effort: "low",
   });
 }

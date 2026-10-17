@@ -1,21 +1,66 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
 
-export const MODEL = "claude-haiku-5-5";
-export const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT ?? 20);
-
-let client: Anthropic | null = null;
+// Нейросеть Kimi (Moonshot AI), OpenAI-совместимый API
+export const KIMI_BASE_URL = process.env.KIMI_BASE_URL ?? "https://api.moonshot.ai/v1";
+// kimi-k2.6 без «размышлений»: быстро и примерно в 5–10 раз дешевле kimi-k3
+export const MODEL = process.env.KIMI_MODEL ?? "kimi-k2.6";
+const THINKING = process.env.KIMI_THINKING ?? "disabled";
+/** Лимит генераций на одного посетителя в день */
+export const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT ?? 10);
+/** Общий лимит генераций в день на весь сайт — защита баланса */
+export const GLOBAL_DAILY_LIMIT = Number(process.env.AI_GLOBAL_DAILY_LIMIT ?? 100);
 
 /** null — ключа нет, работаем в демо-режиме. */
-export function getClient(): Anthropic | null {
-  if (!process.env.ANTHROPIC_API_KEY) return null;
-  client ??= new Anthropic();
-  return client;
+export function getApiKey(): string | null {
+  return process.env.KIMI_API_KEY || null;
+}
+
+export class KimiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+/** Запрос к Kimi с ответом в JSON. Возвращает текст ответа модели. */
+export async function kimiJson(key: string, messages: ChatMessage[]): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch(`${KIMI_BASE_URL}/chat/completions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: MODEL,
+        messages,
+        response_format: { type: "json_object" },
+        max_tokens: 4000,
+        ...(THINKING === "disabled" ? { thinking: { type: "disabled" } } : {}),
+      }),
+      signal: AbortSignal.timeout(55_000),
+    });
+  } catch (e) {
+    throw new KimiError(0, e instanceof Error ? e.message : "network error");
+  }
+  const body = (await res.json().catch(() => null)) as
+    | { choices?: { message?: { content?: string }; finish_reason?: string }[]; error?: { message?: string } }
+    | null;
+  if (!res.ok) throw new KimiError(res.status, body?.error?.message ?? res.statusText);
+  const content = body?.choices?.[0]?.message?.content;
+  if (!content) throw new KimiError(502, "empty response");
+  return content;
 }
 
 // Простой лимит в памяти сервера: сбрасывается при перезапуске.
 // Когда появится база данных, лимит переедет туда.
 const usage = new Map<string, { day: string; count: number }>();
+const total = { day: "", count: 0 };
 
 export function clientId(req: Request) {
   const fwd = req.headers.get("x-forwarded-for");
@@ -27,28 +72,26 @@ export function takeQuota(id: string): number | null {
   const day = new Date().toISOString().slice(0, 10);
   const u = usage.get(id);
   const count = u && u.day === day ? u.count : 0;
-  if (count >= DAILY_LIMIT) return null;
+  if (total.day !== day) Object.assign(total, { day, count: 0 });
+  if (count >= DAILY_LIMIT || total.count >= GLOBAL_DAILY_LIMIT) return null;
   usage.set(id, { day, count: count + 1 });
+  total.count++;
   return DAILY_LIMIT - count - 1;
 }
 
 export function refundQuota(id: string) {
   const u = usage.get(id);
   if (u && u.count > 0) u.count--;
+  if (total.count > 0) total.count--;
 }
 
 export function friendlyError(e: unknown): string {
-  if (e instanceof Anthropic.AuthenticationError)
-    return "Ключ нейросети недействителен. Проверьте ANTHROPIC_API_KEY.";
-  if (e instanceof Anthropic.PermissionDeniedError)
-    return "Нет доступа к нейросети с этим ключом.";
-  if (e instanceof Anthropic.RateLimitError)
-    return "Нейросеть перегружена или закончился баланс. Попробуйте через минуту.";
-  if (e instanceof Anthropic.BadRequestError)
-    return "Нейросеть не приняла запрос. Попробуйте сократить текст.";
-  if (e instanceof Anthropic.APIConnectionError)
-    return "Нет связи с нейросетью. Проверьте интернет на сервере.";
-  if (e instanceof Anthropic.APIError)
-    return `Ошибка нейросети (${e.status}). Попробуйте ещё раз.`;
+  if (e instanceof KimiError) {
+    if (e.status === 401) return "Ключ нейросети недействителен. Проверьте KIMI_API_KEY.";
+    if (e.status === 429) return "Нейросеть перегружена или закончился баланс. Попробуйте через минуту.";
+    if (e.status === 400) return "Нейросеть не приняла запрос. Попробуйте сократить текст.";
+    if (e.status === 0) return "Нет связи с нейросетью или она слишком долго отвечает. Попробуйте ещё раз.";
+    if (e.status >= 500) return "Нейросеть временно недоступна. Попробуйте через минуту.";
+  }
   return "Не удалось получить ответ. Попробуйте ещё раз.";
 }

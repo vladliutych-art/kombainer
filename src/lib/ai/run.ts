@@ -1,7 +1,6 @@
 import "server-only";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import type { z } from "zod";
-import { clientId, friendlyError, getClient, MODEL, refundQuota, takeQuota } from "./server";
+import { z } from "zod";
+import { clientId, friendlyError, getApiKey, kimiJson, refundQuota, takeQuota } from "./server";
 import type { AiResponse } from "./schemas";
 
 interface RunOptions<I, O> {
@@ -11,10 +10,18 @@ interface RunOptions<I, O> {
   system: string;
   prompt: (i: I) => string;
   demo: (i: I) => O;
-  effort: "low" | "medium";
 }
 
 const json = <T,>(body: AiResponse<T>, status = 200) => Response.json(body, { status });
+
+/** Достаёт JSON из ответа модели (на случай, если она обернула его в ```json). */
+function extractJson(text: string): unknown {
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(text);
+  const raw = fenced ? fenced[1] : text;
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  return JSON.parse(start >= 0 && end > start ? raw.slice(start, end + 1) : raw);
+}
 
 export async function runAi<I, O>(o: RunOptions<I, O>): Promise<Response> {
   let raw: unknown;
@@ -28,27 +35,35 @@ export async function runAi<I, O>(o: RunOptions<I, O>): Promise<Response> {
     return json<O>({ ok: false, error: "Проверьте заполнение полей." }, 400);
   const input = parsed.data;
 
-  const client = getClient();
-  if (!client) return json({ ok: true, demo: true, data: o.demo(input), remaining: null });
+  const key = getApiKey();
+  if (!key) return json({ ok: true, demo: true, data: o.demo(input), remaining: null });
 
   const id = clientId(o.req);
   const remaining = takeQuota(id);
   if (remaining == null)
     return json<O>({ ok: false, error: "Дневной лимит генераций исчерпан. Попробуйте завтра." }, 429);
 
+  const schema = JSON.stringify(z.toJSONSchema(o.output));
+  const system = `${o.system}\n\nОтвечай строго одним JSON-объектом без пояснений, по этой JSON-схеме:\n${schema}`;
+
   try {
-    const res = await client.messages.parse({
-      model: MODEL,
-      max_tokens: 16000,
-      output_config: { effort: o.effort, format: zodOutputFormat(o.output) },
-      system: o.system,
-      messages: [{ role: "user", content: o.prompt(input) }],
-    });
-    if (res.stop_reason === "refusal" || !res.parsed_output) {
-      refundQuota(id);
-      return json<O>({ ok: false, error: "Нейросеть не смогла обработать этот текст. Измените формулировки и попробуйте снова." }, 422);
+    // Две попытки: если модель вернёт JSON не по схеме, переспрашиваем один раз
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const text = await kimiJson(key, [
+        { role: "system", content: system },
+        { role: "user", content: o.prompt(input) },
+      ]);
+      let candidate: unknown;
+      try {
+        candidate = extractJson(text);
+      } catch {
+        continue;
+      }
+      const out = o.output.safeParse(candidate);
+      if (out.success) return json({ ok: true, demo: false, data: out.data, remaining });
     }
-    return json({ ok: true, demo: false, data: res.parsed_output as O, remaining });
+    refundQuota(id);
+    return json<O>({ ok: false, error: "Нейросеть ответила в неверном формате. Попробуйте ещё раз." }, 502);
   } catch (e) {
     refundQuota(id);
     console.error("[ai]", e);
