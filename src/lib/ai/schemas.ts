@@ -4,15 +4,40 @@ export const WB_TITLE_MAX = 60;
 export const OZON_TITLE_MAX = 200;
 export const MAX_REVIEWS = 20;
 
-export const CardInput = z.object({
-  marketplace: z.enum(["wb", "ozon", "both"]),
-  name: z.string().trim().min(2).max(200),
-  category: z.string().trim().max(200).default(""),
-  specs: z.string().trim().max(3000).default(""),
-  benefits: z.string().trim().max(2000).default(""),
-  audience: z.string().trim().max(500).default(""),
-});
+export const CardInput = z
+  .object({
+    marketplace: z.enum(["wb", "ozon", "both"]),
+    name: z.string().trim().max(200).default(""),
+    category: z.string().trim().max(200).default(""),
+    specs: z.string().trim().max(3000).default(""),
+    benefits: z.string().trim().max(2000).default(""),
+    audience: z.string().trim().max(500).default(""),
+    /** Быстрый режим: всё о товаре одним текстом */
+    raw: z.string().trim().max(6000).default(""),
+  })
+  .refine((i) => i.name.length >= 2 || i.raw.length >= 20, {
+    message: "Укажите название товара или вставьте текст о нём",
+  });
 export type CardInput = z.infer<typeof CardInput>;
+
+export const CARD_BLOCKS = ["titleWb", "titleOzon", "description", "benefits", "keywords"] as const;
+export type CardBlock = (typeof CARD_BLOCKS)[number];
+export const REWRITE_ACTIONS = ["rewrite", "shorter", "emotional"] as const;
+
+/** Доработка одного блока карточки */
+export const RewriteInput = z.object({
+  block: z.enum(CARD_BLOCKS),
+  action: z.enum(REWRITE_ACTIONS),
+  current: z.string().trim().min(1).max(6000),
+  name: z.string().trim().max(200).default(""),
+  marketplace: z.enum(["wb", "ozon", "both"]).default("both"),
+});
+export type RewriteInput = z.infer<typeof RewriteInput>;
+
+export const RewriteOutput = z.object({
+  value: z.string().describe("Новый текст блока. Для списков — по одному пункту на строку"),
+});
+export type RewriteOutput = z.infer<typeof RewriteOutput>;
 
 export const CardOutput = z.object({
   titleWb: z.string().describe(`Заголовок для Wildberries, не длиннее ${WB_TITLE_MAX} символов`),

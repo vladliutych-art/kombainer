@@ -115,7 +115,7 @@ export default function InfographicsPage() {
       return;
     }
     setError(null);
-    setTitle(last.input.name);
+    setTitle(last.input.name || last.title);
     setBenefits(last.output.benefits.slice(0, MAX_BENEFITS));
   }
 

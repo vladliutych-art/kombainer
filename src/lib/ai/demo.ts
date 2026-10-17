@@ -1,4 +1,12 @@
-import { WB_TITLE_MAX, type CardInput, type CardOutput, type ReviewsInput, type ReviewsOutput } from "./schemas";
+import {
+  WB_TITLE_MAX,
+  type CardInput,
+  type CardOutput,
+  type ReviewsInput,
+  type ReviewsOutput,
+  type RewriteInput,
+  type RewriteOutput,
+} from "./schemas";
 
 const lines = (s: string) =>
   s
@@ -17,10 +25,12 @@ function cut(s: string, max: number) {
 
 /** Шаблонная карточка из введённых данных — показывает, как будет выглядеть результат. */
 export function demoCard(i: CardInput): CardOutput {
-  const specs = lines(i.specs);
+  // Быстрый режим: первая строка — название, остальное — характеристики
+  const rawLines = lines(i.raw);
+  const specs = lines(i.specs).length ? lines(i.specs) : rawLines.slice(1, 6);
   const benefits = lines(i.benefits);
   const firstSpecs = specs.slice(0, 2).join(", ");
-  const name = i.name.trim();
+  const name = i.name.trim() || cut(rawLines[0] ?? "Товар", 60);
   const cat = i.category.trim();
 
   const titleWb = cut([name, firstSpecs].filter(Boolean).join(", "), WB_TITLE_MAX);
@@ -53,6 +63,22 @@ export function demoCard(i: CardInput): CardOutput {
   );
 
   return { titleWb, titleOzon, description, benefits: bens.map((b) => cut(b, 40)), keywords };
+}
+
+/** Без нейросети: короче — обрезаем, иначе возвращаем как есть с пометкой. */
+export function demoRewrite(i: RewriteInput): RewriteOutput {
+  if (i.action === "shorter") {
+    if (i.block === "benefits" || i.block === "keywords") {
+      const items = lines(i.current);
+      return { value: items.slice(0, Math.max(1, Math.ceil(items.length / 2))).join("\n") };
+    }
+    if (i.block === "description") {
+      const paras = i.current.split(/\n\s*\n/);
+      return { value: paras.slice(0, Math.max(1, Math.ceil(paras.length / 2))).join("\n\n") };
+    }
+    return { value: cut(i.current, Math.max(20, Math.round(i.current.length * 0.7))) };
+  }
+  return { value: i.current };
 }
 
 export function demoReviews(i: ReviewsInput): ReviewsOutput {
