@@ -1,0 +1,84 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { Menu, X } from "lucide-react";
+import { Logo } from "./Logo";
+import { MODULES, SETTINGS_MODULE } from "@/lib/modules";
+
+function NavLink({
+  href,
+  title,
+  Icon,
+  soon,
+  beta,
+  onClick,
+}: {
+  href: string;
+  title: string;
+  Icon: React.ComponentType<{ className?: string }>;
+  soon?: boolean;
+  beta?: boolean;
+  onClick?: () => void;
+}) {
+  const path = usePathname();
+  const active = path === href;
+  return (
+    <Link
+      href={href}
+      onClick={onClick}
+      className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+        active ? "bg-brand text-white" : "text-foreground hover:bg-brand-soft"
+      }`}
+    >
+      <Icon className="h-4 w-4 shrink-0" />
+      <span className="flex-1">{title}</span>
+      {soon && (
+        <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${active ? "bg-white/20" : "bg-accent-soft text-[#8a5a00]"}`}>
+          скоро
+        </span>
+      )}
+      {beta && (
+        <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${active ? "bg-white/20" : "bg-brand-soft text-brand"}`}>
+          бета
+        </span>
+      )}
+    </Link>
+  );
+}
+
+export function Sidebar() {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+
+  const nav = (
+    <nav className="flex flex-col gap-1">
+      {MODULES.map((m) => (
+        <NavLink key={m.slug} href={m.href} title={m.title} Icon={m.icon} soon={!m.ready} beta={m.beta} onClick={close} />
+      ))}
+      <div className="my-2 border-t border-border" />
+      <NavLink href={SETTINGS_MODULE.href} title={SETTINGS_MODULE.title} Icon={SETTINGS_MODULE.icon} onClick={close} />
+    </nav>
+  );
+
+  return (
+    <>
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface px-4 py-3 lg:hidden">
+        <Logo href="/app/profit" />
+        <button onClick={() => setOpen(!open)} aria-label="Меню" className="rounded-lg p-2 hover:bg-brand-soft">
+          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </button>
+      </header>
+      {open && <div className="border-b border-border bg-surface p-3 lg:hidden">{nav}</div>}
+
+      <aside className="hidden w-64 shrink-0 flex-col gap-6 border-r border-border bg-surface p-4 lg:flex lg:min-h-screen">
+        <Logo href="/app/profit" />
+        {nav}
+        <div className="mt-auto rounded-lg bg-accent-soft p-3 text-xs text-[#6b4700]">
+          Бета-версия. Данные хранятся только в вашем браузере.
+        </div>
+      </aside>
+    </>
+  );
+}
