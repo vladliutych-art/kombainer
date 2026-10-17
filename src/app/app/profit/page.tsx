@@ -3,21 +3,28 @@
 import { Fragment, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   Download,
   FileSpreadsheet,
+  Info,
+  Lightbulb,
+  ListPlus,
   Sparkles,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button, Card, PageTitle, Stat, inputCls } from "@/components/ui";
 import { useStore } from "@/lib/store";
-import { calculate, money, pct, type ProductResult } from "@/lib/calc";
+import { calculate, money, pct, type ProductResult, type Summary } from "@/lib/calc";
 import { parseFile } from "@/lib/parsers";
 import { buildDemoReports, demoCosts, downloadDemo } from "@/lib/demo";
-import { COST_LABELS, MP_LABELS, type Currency, type Marketplace, type MpCosts } from "@/lib/types";
+import { COST_LABELS, MP_LABELS, type Currency, type Marketplace, type MpCosts, type Settings } from "@/lib/types";
+import { adviceFor, headline, plural, type Advice } from "@/lib/advice";
+import { downloadCostTemplate, exportProfitXlsx, matchCosts, parseCostFile, parseCostText } from "@/lib/profitIO";
 
 type Filter = "all" | Marketplace;
 
@@ -28,6 +35,8 @@ export default function ProfitPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [costTools, setCostTools] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const visibleReports = useMemo(
@@ -103,8 +112,34 @@ export default function ProfitPage() {
     </>
   );
 
+  const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
+
   return (
-    <div className="mx-auto max-w-7xl">
+    <div
+      className="relative mx-auto max-w-7xl"
+      onDragEnter={(e) => {
+        if (hasFiles(e)) setDragging(true);
+      }}
+    >
+      {dragging && (
+        // Слой поверх страницы принимает файл; уход курсора с него — отмена
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-brand/80 text-white"
+          onDragOver={(e) => e.preventDefault()}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            onFiles(e.dataTransfer.files);
+          }}
+        >
+          <div className="pointer-events-none text-center">
+            <Upload className="mx-auto h-12 w-12" />
+            <div className="mt-3 text-2xl font-extrabold">Отпустите файл</div>
+            <div className="mt-1 text-white/80">Посчитаем прибыль по отчёту WB или Ozon</div>
+          </div>
+        </div>
+      )}
       <PageTitle
         title="Прибыль"
         subtitle="Загрузите детализированный отчёт WB или отчёт о начислениях Ozon — посчитаем чистую прибыль по каждому товару."
@@ -154,19 +189,26 @@ export default function ProfitPage() {
             <Stat label="Чистая прибыль" value={m(summary.profit)} hint={`маржа ${pct(summary.margin)}`} tone={summary.profit >= 0 ? "good" : "bad"} />
           </div>
 
-          {(summary.lossMaking > 0 || summary.missingCost > 0) && (
-            <div className="mt-4 flex flex-col gap-2">
-              {summary.lossMaking > 0 && (
-                <Alert>
-                  <b>{summary.lossMaking}</b> {plural(summary.lossMaking, "товар продаётся", "товара продаются", "товаров продаются")} в минус. Они вверху таблицы — посмотрите, что съедает деньги.
-                </Alert>
-              )}
-              {summary.missingCost > 0 && (
-                <Alert soft>
-                  Не указана себестоимость у <b>{summary.missingCost}</b> {plural(summary.missingCost, "товара", "товаров", "товаров")} — их прибыль завышена. Впишите цену закупки в таблице.
-                </Alert>
-              )}
+          <Headline summary={summary} products={products} settings={settings} />
+
+          {summary.missingCost > 0 && (
+            <div className="mt-3">
+              <Alert soft>
+                Не указана себестоимость у <b>{summary.missingCost}</b> {plural(summary.missingCost, "товара", "товаров", "товаров")} — их прибыль завышена.{" "}
+                <button onClick={() => setCostTools(true)} className="font-semibold underline">
+                  Заполнить все сразу
+                </button>
+              </Alert>
             </div>
+          )}
+
+          {costTools && (
+            <CostTools
+              products={products}
+              currency={cur}
+              onApply={(c) => setCosts(c)}
+              onClose={() => setCostTools(false)}
+            />
           )}
 
           <div className="mt-5 grid gap-4 lg:grid-cols-5">
@@ -183,9 +225,19 @@ export default function ProfitPage() {
           </div>
 
           <Card className="mt-5 overflow-hidden p-0">
-            <div className="flex items-center justify-between border-b border-border px-5 py-4">
-              <h2 className="font-bold">Товары</h2>
-              <span className="text-xs text-muted">Нажмите на строку, чтобы увидеть все расходы</span>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+              <div>
+                <h2 className="font-bold">Товары</h2>
+                <span className="text-xs text-muted">Нажмите на строку — увидите все расходы и советы</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" onClick={() => setCostTools(!costTools)}>
+                  <ListPlus className="h-4 w-4" /> Себестоимость списком
+                </Button>
+                <Button variant="secondary" onClick={() => exportProfitXlsx(products, summary, cur)}>
+                  <Download className="h-4 w-4" /> Скачать в Excel
+                </Button>
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[960px] text-sm">
@@ -237,7 +289,7 @@ export default function ProfitPage() {
                       {expanded === p.key && (
                         <tr className="border-t border-border bg-background">
                           <td colSpan={9} className="px-4 py-4">
-                            <Breakdown p={p} currency={cur} />
+                            <Breakdown p={p} currency={cur} settings={settings} />
                           </td>
                         </tr>
                       )}
@@ -265,11 +317,155 @@ export default function ProfitPage() {
   );
 }
 
-function plural(n: number, one: string, few: string, many: string) {
-  const n10 = n % 10, n100 = n % 100;
-  if (n10 === 1 && n100 !== 11) return one;
-  if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) return few;
-  return many;
+function Headline({ summary, products, settings }: { summary: Summary; products: ProductResult[]; settings: Settings }) {
+  const fmt = (n: number) => money(n, settings.currency);
+  const h = headline(summary, products, fmt);
+  const losers = products.filter((p) => p.profit < 0).slice(0, 3);
+  return (
+    <Card className={`mt-4 ${h.good ? "border-success/30 bg-brand-soft" : "border-danger/20"}`}>
+      <div className="flex items-start gap-3">
+        {h.good ? <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-success" /> : <Lightbulb className="mt-0.5 h-6 w-6 shrink-0 text-[#c8873a]" />}
+        <div className="flex-1">
+          <h2 className="text-lg font-extrabold">Главное</h2>
+          <p className="mt-1">
+            {h.result} {h.problem} {h.cause}
+          </p>
+          {losers.length > 0 && (
+            <div className="mt-4">
+              <div className="text-sm font-semibold">Что сделать в первую очередь:</div>
+              <ol className="mt-2 flex flex-col gap-2">
+                {losers.map((p, i) => {
+                  const tip = adviceFor(p, settings, fmt).find((a) => a.tone === "bad") ?? adviceFor(p, settings, fmt)[0];
+                  return (
+                    <li key={p.key} className="rounded-lg bg-surface p-3 text-sm">
+                      <b>
+                        {i + 1}. {p.name || p.sku}
+                      </b>{" "}
+                      <span className="text-danger">({fmt(p.profit)})</span>
+                      {tip && <div className="mt-0.5 text-muted">{tip.text}</div>}
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function CostTools({
+  products,
+  currency,
+  onApply,
+  onClose,
+}: {
+  products: ProductResult[];
+  currency: Currency;
+  onApply: (c: Record<string, number>) => void;
+  onClose: () => void;
+}) {
+  const [text, setText] = useState("");
+  const [percent, setPercent] = useState(35);
+  const [onlyEmpty, setOnlyEmpty] = useState(true);
+  const [note, setNote] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  function apply(map: Map<string, number>) {
+    const matched = matchCosts(map, products);
+    const n = Object.keys(matched).length;
+    if (n) onApply(matched);
+    setNote(n ? `Готово: себестоимость заполнена у ${n} ${plural(n, "товара", "товаров", "товаров")}.` : "Не нашли совпадений по артикулам. Проверьте, что первая колонка — артикул продавца.");
+  }
+
+  function fillByPercent() {
+    const result: Record<string, number> = {};
+    for (const p of products) {
+      if (onlyEmpty && p.costPrice != null) continue;
+      if (p.netQty <= 0) continue;
+      result[p.key] = Math.round((p.revenue / p.netQty) * (percent / 100) * 100) / 100;
+    }
+    const n = Object.keys(result).length;
+    if (n) onApply(result);
+    setNote(n ? `Заполнено у ${n} ${plural(n, "товара", "товаров", "товаров")} — это прикидка, уточните цены закупки, когда будет время.` : "Все товары уже заполнены.");
+  }
+
+  const c = currency === "BYN" ? "BYN" : "₽";
+  return (
+    <Card className="mt-4">
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="font-bold">Себестоимость для всех товаров сразу</h2>
+        <button onClick={onClose} aria-label="Закрыть" className="rounded-lg p-1.5 text-muted hover:bg-background">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div>
+          <div className="text-sm font-semibold">1. Вставить из Excel</div>
+          <p className="mb-2 text-xs text-muted">Скопируйте две колонки — «артикул» и «цена закупки» — и вставьте сюда.</p>
+          <textarea
+            rows={5}
+            className={inputCls}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={"HD-OVR-01\t31\nLG-SPT-02\t16"}
+          />
+          <div className="mt-2">
+            <Button onClick={() => apply(parseCostText(text))} disabled={!text.trim()}>
+              Применить
+            </Button>
+          </div>
+        </div>
+        <div>
+          <div className="text-sm font-semibold">2. Через файл-шаблон</div>
+          <p className="mb-2 text-xs text-muted">Скачайте шаблон — артикулы уже вписаны. Заполните колонку «Себестоимость» и загрузите обратно.</p>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            className="hidden"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (f) apply(await parseCostFile(f));
+              e.target.value = "";
+            }}
+          />
+          <div className="flex flex-col gap-2">
+            <Button variant="secondary" onClick={() => downloadCostTemplate(products)}>
+              <Download className="h-4 w-4" /> Скачать шаблон
+            </Button>
+            <Button variant="secondary" onClick={() => fileRef.current?.click()}>
+              <Upload className="h-4 w-4" /> Загрузить заполненный
+            </Button>
+          </div>
+        </div>
+        <div>
+          <div className="text-sm font-semibold">3. Быстрая прикидка</div>
+          <p className="mb-2 text-xs text-muted">Нет цен под рукой? Примем себестоимость как процент от цены продажи — сразу увидите примерную прибыль.</p>
+          <div className="flex items-center gap-2">
+            <input type="number" className={`${inputCls} w-24`} value={percent} min={1} max={95} onChange={(e) => setPercent(Number(e.target.value) || 0)} />
+            <span className="text-sm text-muted">% от цены продажи</span>
+          </div>
+          <label className="mt-2 flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={onlyEmpty} onChange={(e) => setOnlyEmpty(e.target.checked)} />
+            Только где не заполнено
+          </label>
+          <div className="mt-2">
+            <Button variant="secondary" onClick={fillByPercent}>
+              Заполнить
+            </Button>
+          </div>
+        </div>
+      </div>
+      {note && (
+        <div className="mt-4 flex items-start gap-2 rounded-lg bg-brand-soft p-3 text-sm">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand" /> {note}
+        </div>
+      )}
+      <p className="mt-3 text-xs text-muted">Себестоимость указывается за 1 штуку в {c} и запоминается в браузере.</p>
+    </Card>
+  );
 }
 
 function Alert({ children, soft }: { children: React.ReactNode; soft?: boolean }) {
@@ -384,7 +580,7 @@ function ProfitChart({ products, currency }: { products: ProductResult[]; curren
   );
 }
 
-function Breakdown({ p, currency }: { p: ProductResult; currency: Currency }) {
+function Breakdown({ p, currency, settings }: { p: ProductResult; currency: Currency; settings: Settings }) {
   const lines: [string, number, boolean?][] = [
     ["Продажи (минус возвраты)", p.revenue, true],
     ...(Object.keys(COST_LABELS) as (keyof MpCosts)[]).map((k) => [COST_LABELS[k], -p[k]] as [string, number]),
@@ -398,7 +594,7 @@ function Breakdown({ p, currency }: { p: ProductResult; currency: Currency }) {
         {lines.map(([label, v, bold]) => (
           <div key={label} className="flex justify-between border-b border-dashed border-border py-1">
             <span className={bold ? "font-semibold" : ""}>{label}</span>
-            <span className={`num ${v < 0 ? "text-muted" : "font-semibold"}`}>{money(v, currency, 2)}</span>
+            <span className={`num ${v < 0 ? "text-muted" : "font-semibold"}`}>{money(Math.abs(v) < 0.005 ? 0 : v, currency, 2)}</span>
           </div>
         ))}
         <div className="flex justify-between pt-1 font-bold">
@@ -421,28 +617,33 @@ function Breakdown({ p, currency }: { p: ProductResult; currency: Currency }) {
           <div className="text-xs text-muted">Окупаемость вложений (ROI)</div>
           <div className="num font-semibold">{p.roi != null ? pct(p.roi) : "укажите себестоимость"}</div>
         </div>
-        {p.profit < 0 && <Hint p={p} currency={currency} />}
+        <AdviceList items={adviceFor(p, settings, (n) => money(n, currency))} />
       </div>
     </div>
   );
 }
 
-function Hint({ p, currency }: { p: ProductResult; currency: Currency }) {
-  const costs: [string, number][] = [
-    ...(Object.keys(COST_LABELS) as (keyof MpCosts)[]).map((k) => [COST_LABELS[k], p[k]] as [string, number]),
-    ["Себестоимость", p.costTotal],
-  ];
-  const [label, value] = costs.sort((a, b) => b[1] - a[1])[0];
-  const tips: string[] = [];
-  if (p.buyoutRate < 0.75) tips.push(`низкий выкуп (${pct(p.buyoutRate)}) — каждый возврат оплачивается логистикой дважды`);
-  if (p.revenue > 0 && value / p.revenue > 0.3) tips.push(`«${label}» забирает ${pct(value / p.revenue)} выручки`);
-  return (
-    <div className="rounded-lg border border-danger/30 bg-danger-soft p-3 text-danger">
-      <div className="font-semibold">Почему товар в минусе</div>
-      <div className="mt-1">
-        Больше всего денег уходит на «{label}» — {money(value, currency)}
-        {tips.length > 0 && <>; {tips.join("; ")}</>}.
+const ADVICE_STYLE: Record<Advice["tone"], string> = {
+  bad: "border-danger/30 bg-danger-soft text-danger",
+  warn: "border-accent/40 bg-accent-soft text-[#6b4700]",
+  info: "border-border bg-surface text-foreground",
+};
+
+function AdviceList({ items }: { items: Advice[] }) {
+  if (items.length === 0)
+    return (
+      <div className="flex items-start gap-2 rounded-lg bg-brand-soft p-3 text-brand">
+        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> С этим товаром всё в порядке.
       </div>
+    );
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="text-xs font-semibold uppercase text-muted">Что сделать</div>
+      {items.map((a) => (
+        <div key={a.text} className={`flex items-start gap-2 rounded-lg border p-3 ${ADVICE_STYLE[a.tone]}`}>
+          <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" /> {a.text}
+        </div>
+      ))}
     </div>
   );
 }
@@ -451,25 +652,39 @@ function EmptyState({ onDemo, onUpload }: { onDemo: () => void; onUpload: () => 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-2">
-        <h2 className="text-lg font-bold">Как начать</h2>
+        <h2 className="text-lg font-bold">Как начать — 3 шага, 2 минуты</h2>
         <ol className="mt-3 flex flex-col gap-3 text-sm">
           <li>
-            <b>1. Скачайте отчёт из личного кабинета.</b>
-            <div className="text-muted">
-              Wildberries: «Финансовые отчёты» → еженедельный детализированный отчёт → Excel.
-              <br />
-              Ozon: «Финансы» → «Начисления» → «Скачать детализацию» (Excel).
-            </div>
+            <b>1. Скачайте отчёт из личного кабинета</b> (как именно — ниже).
           </li>
           <li>
-            <b>2. Загрузите файл сюда.</b>
-            <div className="text-muted">Можно сразу несколько отчётов — WB и Ozon посчитаются вместе.</div>
+            <b>2. Перетащите файл на эту страницу</b> или нажмите «Загрузить отчёт».
+            <div className="text-muted">Можно сразу несколько отчётов — WB и Ozon посчитаются вместе. Площадку и валюту определим сами.</div>
           </li>
           <li>
-            <b>3. Впишите себестоимость товаров.</b>
+            <b>3. Укажите себестоимость</b> — вставьте списком из Excel или прикиньте процентом от цены.
             <div className="text-muted">Цены закупки запоминаются, вводить их нужно один раз.</div>
           </li>
         </ol>
+        <div className="mt-5 grid gap-3 md:grid-cols-2">
+          <div className="rounded-lg bg-[#f3e8ff]/60 p-3 text-sm">
+            <div className="font-bold text-[#7e22ce]">Где взять отчёт Wildberries</div>
+            <ol className="mt-1 list-decimal pl-4 text-muted">
+              <li>Личный кабинет продавца → «Финансовые отчёты».</li>
+              <li>Выберите неделю (или несколько).</li>
+              <li>Откройте отчёт → «Детализация» → скачайте в Excel.</li>
+            </ol>
+          </div>
+          <div className="rounded-lg bg-[#e0ecff]/60 p-3 text-sm">
+            <div className="font-bold text-[#1d4ed8]">Где взять отчёт Ozon</div>
+            <ol className="mt-1 list-decimal pl-4 text-muted">
+              <li>Личный кабинет → «Финансы» → «Начисления».</li>
+              <li>Выберите период, например прошлый месяц.</li>
+              <li>Нажмите «Скачать» → детализация в Excel.</li>
+            </ol>
+          </div>
+        </div>
+        <p className="mt-2 text-xs text-muted">Названия разделов в кабинетах иногда меняются — ищите «финансовый отчёт» или «начисления».</p>
         <div className="mt-5 flex flex-wrap gap-2">
           <Button onClick={onUpload}>
             <Upload className="h-4 w-4" /> Загрузить отчёт
