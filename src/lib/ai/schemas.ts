@@ -59,6 +59,8 @@ export const ReviewsInput = z.object({
       z.object({
         text: z.string().trim().min(1).max(3000),
         rating: z.number().int().min(1).max(5),
+        /** Прошлый ответ — если просят другой вариант */
+        previous: z.string().trim().max(2000).optional(),
       }),
     )
     .min(1)

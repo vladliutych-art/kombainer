@@ -69,7 +69,11 @@ export function reviewsPrompt(i: ReviewsInput) {
   const tone = i.tone === "friendly" ? "дружелюбный, тёплый, можно на «вы» с лёгкостью" : "деловой, вежливый, сдержанный";
   const sign = i.signature || (i.shopName ? `Команда ${i.shopName}` : "");
   const list = i.reviews
-    .map((r, idx) => `<review index="${idx + 1}" rating="${r.rating}">\n${r.text}\n</review>`)
+    .map(
+      (r, idx) =>
+        `<review index="${idx + 1}" rating="${r.rating}">\n${r.text}\n</review>` +
+        (r.previous ? `\n<previous_reply index="${idx + 1}">\n${r.previous}\n</previous_reply>\nНапиши для этого отзыва другой ответ — не повторяй прошлый.` : ""),
+    )
     .join("\n");
   return `Магазин: ${i.shopName || "не указан"}
 Стиль ответов: ${tone}

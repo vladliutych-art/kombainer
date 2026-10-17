@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx";
 import type { ProductResult, Summary } from "./calc";
-import { toNum } from "./parsers";
+import { readWorkbook, toNum } from "./parsers";
 import { MP_LABELS, type Currency } from "./types";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -88,7 +88,7 @@ export function parseCostText(text: string) {
 }
 
 export async function parseCostFile(file: File) {
-  const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+  const wb = await readWorkbook(file);
   const rows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
   return parseCostRows(rows);
 }

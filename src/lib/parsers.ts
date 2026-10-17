@@ -225,8 +225,14 @@ export function parseWorkbook(wb: XLSX.WorkBook, opts: ParseOptions): Report {
   );
 }
 
+/** Excel или CSV. CSV читаем как текст UTF-8, иначе кириллица ломается. */
+export async function readWorkbook(file: File): Promise<XLSX.WorkBook> {
+  const isCsv = /\.csv$/i.test(file.name) || file.type === "text/csv";
+  return isCsv
+    ? XLSX.read((await file.text()).replace(/^﻿/, ""), { type: "string" })
+    : XLSX.read(await file.arrayBuffer(), { type: "array" });
+}
+
 export async function parseFile(file: File, currency: Currency) {
-  const buf = await file.arrayBuffer();
-  const wb = XLSX.read(buf, { type: "array" });
-  return parseWorkbook(wb, { fileName: file.name, currency });
+  return parseWorkbook(await readWorkbook(file), { fileName: file.name, currency });
 }
