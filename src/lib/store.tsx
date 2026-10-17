@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import type { HistoryItem, Report, Settings } from "./types";
+import type { SavedUnit } from "./unit";
 
 export const DEFAULT_SETTINGS: Settings = {
   country: "BY",
@@ -29,6 +30,7 @@ const KEYS = {
   costs: "kombainer.costs",
   settings: "kombainer.settings",
   history: "kombainer.history",
+  unitSaved: "kombainer.unitSaved",
 };
 
 function load<T>(key: string, fallback: T): T {
@@ -72,6 +74,9 @@ interface Store {
   history: HistoryItem[];
   addHistory: (item: HistoryItem) => void;
   removeHistory: (id: string) => void;
+  unitSaved: SavedUnit[];
+  saveUnit: (u: SavedUnit) => void;
+  removeUnit: (id: string) => void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -82,9 +87,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [costs, setCostsState] = useState<Record<string, number>>({});
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [unitSaved, setUnitSaved] = useState<SavedUnit[]>([]);
 
   useEffect(() => {
     setHistory(loadArray<HistoryItem>(KEYS.history));
+    setUnitSaved(loadArray<SavedUnit>(KEYS.unitSaved));
     setReports(loadArray<Report>(KEYS.reports));
     setCostsState(load(KEYS.costs, {}));
     setSettings(load(KEYS.settings, DEFAULT_SETTINGS));
@@ -110,6 +117,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
   const removeHistory = useCallback(
     (id: string) => setHistory((prev) => prev.filter((x) => x.id !== id)),
+    [],
+  );
+  useEffect(() => {
+    if (ready) save(KEYS.unitSaved, unitSaved);
+  }, [ready, unitSaved]);
+  const saveUnit = useCallback(
+    (u: SavedUnit) => setUnitSaved((prev) => [u, ...prev.filter((x) => x.id !== u.id)].slice(0, 50)),
+    [],
+  );
+  const removeUnit = useCallback(
+    (id: string) => setUnitSaved((prev) => prev.filter((x) => x.id !== id)),
     [],
   );
 
@@ -155,6 +173,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         history,
         addHistory,
         removeHistory,
+        unitSaved,
+        saveUnit,
+        removeUnit,
       }}
     >
       {children}

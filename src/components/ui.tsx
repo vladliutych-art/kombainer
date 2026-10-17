@@ -21,18 +21,20 @@ export function Stat({
   value,
   hint,
   tone = "default",
+  compact,
 }: {
   label: string;
   value: string;
   hint?: string;
   tone?: "default" | "good" | "bad" | "brand";
+  compact?: boolean;
 }) {
   const color =
     tone === "good" ? "text-success" : tone === "bad" ? "text-danger" : tone === "brand" ? "text-brand" : "text-foreground";
   return (
-    <Card className="p-4">
+    <Card className={compact ? "p-3" : "p-4"}>
       <div className="text-xs font-medium uppercase tracking-wide text-muted">{label}</div>
-      <div className={`num mt-1 text-xl font-extrabold md:text-2xl ${color}`}>{value}</div>
+      <div className={`num mt-1 font-extrabold ${compact ? "text-lg" : "text-xl md:text-2xl"} ${color}`}>{value}</div>
       {hint && <div className="mt-1 text-xs text-muted">{hint}</div>}
     </Card>
   );
