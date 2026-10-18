@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Check, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Send, Sparkles } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { MODULES } from "@/lib/modules";
 
@@ -17,6 +17,13 @@ const SRC = {
   onliner: "https://money.onliner.by/2026/08/21/wb-belorusskie-sellery",
   revenuegeeks: "https://revenuegeeks.com/sellerboard-pricing/",
 };
+
+const CONTACT = {
+  telegram: "Best_PKM_user",
+  name: "Влад Лютыч",
+  role: "основатель",
+};
+const TG_URL = `https://t.me/${CONTACT.telegram}`;
 
 const STATS = [
   { value: "1,2–1,3 млн", label: "продавцов зарегистрировано на WB и Ozon", src: SRC.inclient },
@@ -45,9 +52,14 @@ export default function InvestPage() {
     <div className="min-h-screen overflow-x-hidden">
       <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-5">
         <Logo />
-        <Link href="/app?demo=1" className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
-          <Sparkles className="h-4 w-4" /> Демо
-        </Link>
+        <div className="flex items-center gap-2">
+          <a href={TG_URL} target="_blank" rel="noopener noreferrer" className="hidden items-center gap-1.5 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold hover:bg-brand-soft sm:inline-flex">
+            <Send className="h-4 w-4" /> Связаться
+          </a>
+          <Link href="/app?demo=1" className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
+            <Sparkles className="h-4 w-4" /> Демо
+          </Link>
+        </div>
       </header>
 
       <section className="mx-auto max-w-5xl px-4 pb-12 pt-6">
@@ -182,11 +194,24 @@ export default function InvestPage() {
 
       <section className="bg-brand text-white">
         <div className="mx-auto max-w-5xl px-4 py-14 text-center">
-          <h2 className="text-3xl font-extrabold">Посмотрите продукт сами</h2>
-          <p className="mt-2 text-white/80">Демо-магазин на WB и Ozon открывается без регистрации.</p>
-          <Link href="/app?demo=1" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-accent px-6 py-3 font-semibold text-brand hover:opacity-90">
-            <Sparkles className="h-4 w-4" /> Открыть демо
-          </Link>
+          <h2 className="text-3xl font-extrabold">Обсудим?</h2>
+          <p className="mx-auto mt-2 max-w-xl text-white/80">
+            Расскажу о продукте, цифрах и планах, отвечу на вопросы. Демо-магазин на WB и Ozon открывается без регистрации.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <a href={TG_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-accent px-6 py-3 font-semibold text-brand hover:opacity-90">
+              <Send className="h-4 w-4" /> Написать в Telegram
+            </a>
+            <Link href="/app?demo=1" className="inline-flex items-center gap-2 rounded-xl border border-white/40 px-6 py-3 font-semibold text-white hover:bg-white/10">
+              <Sparkles className="h-4 w-4" /> Открыть демо
+            </Link>
+          </div>
+          <p className="mt-5 text-sm text-white/80">
+            {CONTACT.name}, {CONTACT.role} ·{" "}
+            <a href={TG_URL} target="_blank" rel="noopener noreferrer" className="underline">
+              @{CONTACT.telegram}
+            </a>
+          </p>
         </div>
       </section>
 
