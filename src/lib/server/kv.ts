@@ -8,7 +8,9 @@ import { Redis } from "@upstash/redis";
  */
 export interface KV {
   getJSON<T>(key: string): Promise<T | null>;
-  setJSON(key: string, value: unknown): Promise<void>;
+  /** ttlSeconds — через сколько секунд запись удалится сама */
+  setJSON(key: string, value: unknown, ttlSeconds?: number): Promise<void>;
+  del(key: string): Promise<void>;
   sadd(key: string, member: string): Promise<void>;
   smembers(key: string): Promise<string[]>;
   /** Увеличивает счётчик и задаёт срок жизни ключа. Возвращает новое значение. */
@@ -22,8 +24,12 @@ function redisKV(r: Redis): KV {
     async getJSON<T>(key: string) {
       return ((await r.get<T>(key)) ?? null) as T | null;
     },
-    async setJSON(key, value) {
-      await r.set(key, value);
+    async setJSON(key, value, ttl) {
+      if (ttl) await r.set(key, value, { ex: ttl });
+      else await r.set(key, value);
+    },
+    async del(key) {
+      await r.del(key);
     },
     async sadd(key, member) {
       await r.sadd(key, member);
@@ -47,7 +53,7 @@ function redisKV(r: Redis): KV {
 }
 
 function memoryKV(): KV {
-  const data = new Map<string, unknown>();
+  const data = new Map<string, { v: unknown; until?: number }>();
   const sets = new Map<string, Set<string>>();
   const counters = new Map<string, { n: number; until: number }>();
   const counter = (key: string) => {
@@ -60,10 +66,18 @@ function memoryKV(): KV {
   };
   return {
     async getJSON<T>(key: string) {
-      return (data.get(key) as T) ?? null;
+      const e = data.get(key);
+      if (e?.until && e.until < Date.now()) {
+        data.delete(key);
+        return null;
+      }
+      return (e?.v as T) ?? null;
     },
-    async setJSON(key, value) {
-      data.set(key, JSON.parse(JSON.stringify(value)));
+    async setJSON(key, value, ttl) {
+      data.set(key, { v: JSON.parse(JSON.stringify(value)), until: ttl ? Date.now() + ttl * 1000 : undefined });
+    },
+    async del(key) {
+      data.delete(key);
     },
     async sadd(key, member) {
       if (!sets.has(key)) sets.set(key, new Set());

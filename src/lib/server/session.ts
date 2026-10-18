@@ -1,22 +1,22 @@
 import "server-only";
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { getKV } from "./kv";
 
 /**
- * Вход через Telegram (Login Widget): Telegram подписывает данные пользователя
- * секретом нашего бота, мы проверяем подпись и выдаём свою подписанную cookie.
+ * Вход через бота Telegram: сайт создаёт одноразовый код и открывает чат с ботом,
+ * человек нажимает Start и «Войти», бот отмечает код, браузер забирает вход
+ * и получает нашу подписанную cookie.
  */
 
 const COOKIE = "kmb_user";
 const SESSION_DAYS = 30;
-/** Данные от Telegram принимаем, только если они свежие */
-const AUTH_MAX_AGE = 24 * 60 * 60;
+/** Одноразовый код входа живёт 10 минут и привязан к браузеру cookie */
+const LOGIN_COOKIE = "kmb_login";
+const LOGIN_TTL = 10 * 60;
 
 export const botToken = () => process.env.TELEGRAM_BOT_TOKEN ?? "";
 export const botUsername = () => (process.env.TELEGRAM_BOT_USERNAME ?? "").replace(/^@/, "");
-/** Числовой id бота — первая часть токена, он не секретный: нужен окну входа Telegram */
-export const botId = () => Number(botToken().split(":")[0]) || null;
 export const telegramConfigured = () => !!(botToken() && botUsername());
 
 export interface Account {
@@ -38,31 +38,74 @@ function safeEqual(a: string, b: string) {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-/** Ключ подписи cookie выводим из токена бота: отдельная переменная не нужна. */
-function sign(value: string) {
-  const key = createHmac("sha256", botToken()).update("kombainer-session").digest();
-  return createHmac("sha256", key).update(value).digest("hex");
+/** Ключи подписи выводим из токена бота: отдельные переменные не нужны. */
+function derive(purpose: string) {
+  return createHmac("sha256", botToken()).update(purpose).digest();
 }
+function sign(value: string) {
+  return createHmac("sha256", derive("kombainer-session")).update(value).digest("hex");
+}
+
+/** Секрет, который Telegram присылает в заголовке webhook: так мы знаем, что запрос от него. */
+export const webhookSecret = () => derive("kombainer-webhook").toString("hex").slice(0, 48);
+export const checkWebhookSecret = (got: string | null) => !!got && safeEqual(got, webhookSecret());
 
 export type TelegramAuth = Record<string, string | number>;
 
-/** Проверка подписи по правилам Telegram: core.telegram.org/widgets/login#checking-authorization */
-export function verifyTelegram(data: TelegramAuth): { ok: true; tgId: number } | { ok: false; error: string } {
-  if (!telegramConfigured()) return { ok: false, error: "Вход через Telegram ещё не настроен." };
-  const hash = String(data.hash ?? "");
-  const checkString = Object.keys(data)
-    .filter((k) => k !== "hash" && data[k] != null && data[k] !== "")
-    .sort()
-    .map((k) => `${k}=${data[k]}`)
-    .join("\n");
-  const secret = createHash("sha256").update(botToken()).digest();
-  const expected = createHmac("sha256", secret).update(checkString).digest("hex");
-  if (!hash || !safeEqual(hash, expected)) return { ok: false, error: "Не удалось подтвердить вход. Попробуйте ещё раз." };
-  const age = Date.now() / 1000 - Number(data.auth_date);
-  if (!(age < AUTH_MAX_AGE)) return { ok: false, error: "Данные входа устарели. Нажмите кнопку ещё раз." };
-  const tgId = Number(data.id);
-  if (!Number.isSafeInteger(tgId) || tgId <= 0) return { ok: false, error: "Не удалось подтвердить вход." };
-  return { ok: true, tgId };
+/** Пользователь Telegram, подтвердивший вход в боте */
+export interface TelegramUser {
+  id: number;
+  first_name?: string;
+  last_name?: string;
+  username?: string;
+}
+
+type LoginState = { status: "wait" } | { status: "ok"; user: TelegramUser };
+const loginKey = (code: string) => `login:${code}`;
+export const isLoginCode = (code: string) => /^[a-f0-9]{32}$/.test(code);
+
+/** Новый код входа: запоминаем его в базе и в cookie этого браузера. Возвращает ссылку на бота. */
+export async function startLogin(): Promise<string> {
+  const code = randomBytes(16).toString("hex");
+  await getKV().setJSON(loginKey(code), { status: "wait" } satisfies LoginState, LOGIN_TTL);
+  (await cookies()).set(LOGIN_COOKIE, code, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: LOGIN_TTL,
+  });
+  return `https://t.me/${botUsername()}?start=${code}`;
+}
+
+/** Бот: человек нажал «Войти» — отмечаем код. false, если код устарел или уже использован. */
+export async function confirmLogin(code: string, user: TelegramUser): Promise<boolean> {
+  if (!isLoginCode(code)) return false;
+  const kv = getKV();
+  const state = await kv.getJSON<LoginState>(loginKey(code));
+  if (state?.status !== "wait") return false;
+  await kv.setJSON(loginKey(code), { status: "ok", user } satisfies LoginState, LOGIN_TTL);
+  return true;
+}
+
+export async function loginPending(code: string) {
+  return isLoginCode(code) && (await getKV().getJSON<LoginState>(loginKey(code)))?.status === "wait";
+}
+
+/** Браузер спрашивает, подтверждён ли вход. При подтверждении — входит и гасит код. */
+export async function pollLogin(): Promise<"ok" | "wait" | "expired"> {
+  const jar = await cookies();
+  const code = jar.get(LOGIN_COOKIE)?.value ?? "";
+  if (!isLoginCode(code)) return "expired";
+  const kv = getKV();
+  const state = await kv.getJSON<LoginState>(loginKey(code));
+  if (!state) return "expired";
+  if (state.status === "wait") return "wait";
+  await kv.del(loginKey(code));
+  jar.delete(LOGIN_COOKIE);
+  const u = state.user;
+  await signIn(u.id, { first_name: u.first_name ?? "", last_name: u.last_name ?? "", username: u.username ?? "" });
+  return "ok";
 }
 
 /** Создаёт или обновляет аккаунт и ставит cookie входа. */
@@ -71,7 +114,7 @@ export async function signIn(tgId: number, data: TelegramAuth): Promise<Account>
   const id = `tg_${tgId}`;
   const now = new Date().toISOString();
   const prev = await kv.getJSON<Account>(accountKey(id));
-  const name = [data.first_name, data.last_name].filter(Boolean).join(" ").trim() || String(data.username ?? "Без имени");
+  const name = [data.first_name, data.last_name].filter(Boolean).join(" ").trim() || (data.username ? String(data.username) : "Без имени");
   const account: Account = {
     id,
     tgId,

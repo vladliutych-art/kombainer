@@ -115,8 +115,6 @@ interface Store {
   account: AccountInfo | null | undefined;
   /** Имя бота для кнопки входа; null — вход через Telegram не настроен */
   bot: string | null;
-  /** Числовой id бота для окна входа Telegram */
-  botId: number | null;
   syncStatus: SyncStatus;
   logout: () => Promise<void>;
   reports: Report[];
@@ -154,7 +152,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [newsTodo, setNewsTodo] = useState<string[]>([]);
   const [account, setAccount] = useState<AccountInfo | null | undefined>(undefined);
   const [bot, setBot] = useState<string | null>(null);
-  const [botId, setBotId] = useState<number | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("off");
   /** Что последним сохранено в аккаунте: по разделам, в виде JSON */
   const synced = useRef<Partial<Record<SyncKey, string>> | null>(null);
@@ -185,7 +182,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         const me = await (await fetch("/api/me", { cache: "no-store" })).json();
         setBot(me.bot ?? null);
-        setBotId(me.botId ?? null);
         setAccount(me.account ?? null);
         if (me.account) {
           const res = await (await fetch("/api/sync", { cache: "no-store" })).json();
@@ -237,7 +233,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      await fetch("/api/auth/telegram", { method: "DELETE" });
+      await fetch("/api/auth/logout", { method: "POST" });
     } catch {}
     // Данные остаются в аккаунте; из браузера убираем, чтобы их не увидел следующий человек
     try {
@@ -325,7 +321,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ready,
         account,
         bot,
-        botId,
         syncStatus,
         logout,
         reports,
