@@ -15,8 +15,9 @@ export const GLOBAL_DAILY_LIMIT = Number(process.env.AI_GLOBAL_DAILY_LIMIT ?? 10
  * Если переменная не задана — доступ открыт всем (удобно на ПК при разработке).
  */
 export function hasAccess(req: Request): boolean {
+  // Разделители — запятые, точки с запятой, пробелы или переносы строк
   const codes = (process.env.AI_ACCESS_CODES ?? "")
-    .split(",")
+    .split(/[\s,;]+/)
     .map((c) => c.trim())
     .filter(Boolean);
   if (!codes.length) return true;
