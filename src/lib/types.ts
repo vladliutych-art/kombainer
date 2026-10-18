@@ -50,6 +50,8 @@ export interface Settings {
   shopName: string;
   signature: string;
   replyTone: "friendly" | "business";
+  /** Код доступа к нейросети на сайте */
+  aiAccessCode: string;
 }
 
 export type HistoryItem =

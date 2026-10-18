@@ -10,6 +10,20 @@ export const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT ?? 10);
 /** Общий лимит генераций в день на весь сайт — защита баланса */
 export const GLOBAL_DAILY_LIMIT = Number(process.env.AI_GLOBAL_DAILY_LIMIT ?? 100);
 
+/**
+ * Коды доступа к нейросети (через запятую в AI_ACCESS_CODES).
+ * Если переменная не задана — доступ открыт всем (удобно на ПК при разработке).
+ */
+export function hasAccess(req: Request): boolean {
+  const codes = (process.env.AI_ACCESS_CODES ?? "")
+    .split(",")
+    .map((c) => c.trim())
+    .filter(Boolean);
+  if (!codes.length) return true;
+  const sent = (req.headers.get("x-access-code") ?? "").trim();
+  return codes.includes(sent);
+}
+
 /** null — ключа нет, работаем в демо-режиме. */
 export function getApiKey(): string | null {
   return process.env.KIMI_API_KEY || null;

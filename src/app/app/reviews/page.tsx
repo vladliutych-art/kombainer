@@ -59,7 +59,7 @@ export default function ReviewsPage() {
   const [busy, setBusy] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState<{ demo: boolean; remaining: number | null } | null>(null);
+  const [status, setStatus] = useState<{ demo: boolean; remaining: number | null; locked?: boolean } | null>(null);
   const [custom, setCustom] = useState<ReplyTemplate[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -135,7 +135,7 @@ export default function ReviewsPage() {
         setError(res.error);
         return false;
       }
-      setStatus({ demo: res.demo, remaining: res.remaining });
+      setStatus({ demo: res.demo, remaining: res.remaining, locked: res.locked });
       setItems((all) =>
         all.map((x) => {
           const n = chunk.findIndex((c) => c.id === x.id);
@@ -265,7 +265,7 @@ export default function ReviewsPage() {
               </Button>
             </Card>
           )}
-          {status && <StatusNote demo={status.demo} remaining={status.remaining} />}
+          {status && <StatusNote demo={status.demo} remaining={status.remaining} locked={status.locked} />}
 
           {sorted.length === 0 ? (
             <Card className="grid min-h-[240px] place-items-center text-center">

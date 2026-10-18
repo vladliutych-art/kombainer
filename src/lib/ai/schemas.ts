@@ -80,5 +80,5 @@ export type ReviewsOutput = z.infer<typeof ReviewsOutput>;
 
 /** Ответ наших API-маршрутов. */
 export type AiResponse<T> =
-  | { ok: true; demo: boolean; data: T; remaining: number | null }
+  | { ok: true; demo: boolean; locked?: boolean; data: T; remaining: number | null }
   | { ok: false; error: string };

@@ -1,16 +1,26 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Check, Copy, History, Info, Trash2 } from "lucide-react";
 import type { AiResponse } from "@/lib/ai/schemas";
 import type { HistoryItem } from "@/lib/types";
 import { Card } from "./ui";
 
+/** Код доступа к нейросети из настроек (хранится в браузере). */
+function accessCode(): string {
+  try {
+    return (JSON.parse(localStorage.getItem("kombainer.settings") ?? "{}").aiAccessCode ?? "").trim();
+  } catch {
+    return "";
+  }
+}
+
 export async function callAi<T>(path: string, body: unknown): Promise<AiResponse<T>> {
   try {
     const res = await fetch(path, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-access-code": accessCode() },
       body: JSON.stringify(body),
     });
     return (await res.json()) as AiResponse<T>;
@@ -45,7 +55,20 @@ export function CopyButton({ text, label = "Скопировать" }: { text: s
   );
 }
 
-export function StatusNote({ demo, remaining }: { demo: boolean; remaining: number | null }) {
+export function StatusNote({ demo, remaining, locked }: { demo: boolean; remaining: number | null; locked?: boolean }) {
+  if (demo && locked)
+    return (
+      <div className="flex items-start gap-2 rounded-lg bg-accent-soft p-3 text-sm text-[#6b4700]">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" />
+        <div>
+          <b>Показан пример-шаблон.</b> Генерация нейросетью пока доступна по коду доступа — введите его в{" "}
+          <Link href="/app/settings" className="font-semibold underline">
+            Настройках
+          </Link>
+          . Нет кода? Напишите нам.
+        </div>
+      </div>
+    );
   if (demo)
     return (
       <div className="flex items-start gap-2 rounded-lg bg-accent-soft p-3 text-sm text-[#6b4700]">

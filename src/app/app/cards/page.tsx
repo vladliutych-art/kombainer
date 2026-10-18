@@ -39,6 +39,7 @@ interface Result {
   data: CardOutput;
   demo: boolean;
   remaining: number | null;
+  locked?: boolean;
   manual?: boolean;
 }
 
@@ -68,7 +69,7 @@ export default function CardsPage() {
       setError(res.error);
       return;
     }
-    setResult({ data: res.data, demo: res.demo, remaining: res.remaining });
+    setResult({ data: res.data, demo: res.demo, remaining: res.remaining, locked: res.locked });
     const title = body.name || body.raw.split("\n")[0].slice(0, 60);
     addHistory({ id: newId(), kind: "card", createdAt: new Date().toISOString(), title, demo: res.demo, input: body, output: res.data });
   }
@@ -92,7 +93,7 @@ export default function CardsPage() {
       return;
     }
     update(block, res.data.value);
-    setResult((r) => (r ? { ...r, demo: res.demo, remaining: res.remaining ?? r.remaining } : r));
+    setResult((r) => (r ? { ...r, demo: res.demo, locked: res.locked, remaining: res.remaining ?? r.remaining } : r));
   }
 
   function update(block: CardBlock, value: string) {
@@ -206,7 +207,7 @@ export default function CardsPage() {
           {error && <ErrorNote text={error} />}
           {result && d ? (
             <>
-              {!result.manual && <StatusNote demo={result.demo} remaining={result.remaining} />}
+              {!result.manual && <StatusNote demo={result.demo} remaining={result.remaining} locked={result.locked} />}
               {result.manual && (
                 <div className="rounded-lg bg-brand-soft p-3 text-sm">Вставьте свои тексты в блоки ниже — проверка на нарушения сработает сразу и бесплатно.</div>
               )}

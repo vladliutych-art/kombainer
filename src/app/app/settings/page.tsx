@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, ShieldCheck, Upload } from "lucide-react";
+import { Download, KeyRound, ShieldCheck, Upload } from "lucide-react";
 import { Button, Card, Field, PageTitle, inputCls } from "@/components/ui";
 import { ErrorNote } from "@/components/ai";
 import { useStore } from "@/lib/store";
@@ -19,6 +19,24 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-3xl">
       <PageTitle title="Настройки" subtitle="От этих настроек зависят валюта, налоги и расчёт прибыли во всех модулях." />
       <div className="flex flex-col gap-4">
+        <Card>
+          <h2 className="mb-1 flex items-center gap-2 font-bold">
+            <KeyRound className="h-4 w-4 text-brand" /> Код доступа к нейросети
+          </h2>
+          <p className="mb-3 text-sm text-muted">
+            Пока сервис в бета-версии, генерация карточек и ответов нейросетью открыта по коду доступа. Без кода показываются примеры-шаблоны.
+          </p>
+          <Field label="Код доступа">
+            <input
+              className={inputCls}
+              value={s.aiAccessCode}
+              onChange={(e) => updateSettings({ aiAccessCode: e.target.value })}
+              placeholder="Введите код, если он у вас есть"
+              autoComplete="off"
+            />
+          </Field>
+        </Card>
+
         <Card>
           <h2 className="mb-1 flex items-center gap-2 font-bold">
             <ShieldCheck className="h-4 w-4 text-brand" /> Резервная копия

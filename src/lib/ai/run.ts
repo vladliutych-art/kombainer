@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { clientId, friendlyError, getApiKey, kimiJson, refundQuota, takeQuota } from "./server";
+import { clientId, friendlyError, getApiKey, hasAccess, kimiJson, refundQuota, takeQuota } from "./server";
 import type { AiResponse } from "./schemas";
 
 interface RunOptions<I, O> {
@@ -37,6 +37,8 @@ export async function runAi<I, O>(o: RunOptions<I, O>): Promise<Response> {
 
   const key = getApiKey();
   if (!key) return json({ ok: true, demo: true, data: o.demo(input), remaining: null });
+  // Если заданы коды доступа — без верного кода отдаём демо, нейросеть не тратим
+  if (!hasAccess(o.req)) return json({ ok: true, demo: true, locked: true, data: o.demo(input), remaining: null });
 
   const id = clientId(o.req);
   const remaining = takeQuota(id);
