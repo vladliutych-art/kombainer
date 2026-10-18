@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
-import { clientId, friendlyError, getApiKey, hasAccess, kimiJson, refundQuota, takeQuota } from "./server";
+import { friendlyError, getApiKey, kimiJson } from "./server";
+import { readToken, refundUse, takeUse } from "../server/access";
 import type { AiResponse } from "./schemas";
 
 interface RunOptions<I, O> {
@@ -37,13 +38,24 @@ export async function runAi<I, O>(o: RunOptions<I, O>): Promise<Response> {
 
   const key = getApiKey();
   if (!key) return json({ ok: true, demo: true, data: o.demo(input), remaining: null });
-  // Если заданы коды доступа — без верного кода отдаём демо, нейросеть не тратим
-  if (!hasAccess(o.req)) return json({ ok: true, demo: true, locked: true, data: o.demo(input), remaining: null });
 
-  const id = clientId(o.req);
-  const remaining = takeQuota(id);
-  if (remaining == null)
-    return json<O>({ ok: false, error: "Дневной лимит генераций исчерпан. Попробуйте завтра." }, 429);
+  // Нейросеть — только для одобренных в админке; остальным бесплатный демо-шаблон
+  const token = readToken(o.req);
+  const use = await takeUse(token);
+  if (!use.ok) {
+    if (use.reason === "no-access") return json({ ok: true, demo: true, locked: true, data: o.demo(input), remaining: null });
+    return json<O>(
+      {
+        ok: false,
+        error:
+          use.reason === "limit"
+            ? "Ваш дневной лимит генераций исчерпан. Попробуйте завтра."
+            : "Сервис сегодня перегружен, лимит генераций исчерпан. Попробуйте завтра.",
+      },
+      429,
+    );
+  }
+  const remaining = use.remaining;
 
   const schema = JSON.stringify(z.toJSONSchema(o.output));
   const system = `${o.system}\n\nОтвечай строго одним JSON-объектом без пояснений, по этой JSON-схеме:\n${schema}`;
@@ -64,10 +76,10 @@ export async function runAi<I, O>(o: RunOptions<I, O>): Promise<Response> {
       const out = o.output.safeParse(candidate);
       if (out.success) return json({ ok: true, demo: false, data: out.data, remaining });
     }
-    refundQuota(id);
+    await refundUse(token);
     return json<O>({ ok: false, error: "Нейросеть ответила в неверном формате. Попробуйте ещё раз." }, 502);
   } catch (e) {
-    refundQuota(id);
+    await refundUse(token);
     console.error("[ai]", e);
     return json<O>({ ok: false, error: friendlyError(e) }, 502);
   }

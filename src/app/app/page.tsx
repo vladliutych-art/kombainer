@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, Bell, CheckCircle2, Sparkles, Upload } from "lucide-react";
 import { Button, Card, Stat } from "@/components/ui";
+import { AccessCard } from "@/components/access";
 import { useStore } from "@/lib/store";
 import { calculate, money, pct } from "@/lib/calc";
 import { relevantChanges } from "@/lib/news";
@@ -89,6 +90,10 @@ export default function AppHome() {
           )}
         </div>
       )}
+
+      <div className="mt-4">
+        <AccessCard compact />
+      </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-1">

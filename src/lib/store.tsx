@@ -21,7 +21,6 @@ export const DEFAULT_SETTINGS: Settings = {
   shopName: "",
   signature: "",
   replyTone: "friendly",
-  aiAccessCode: "",
 };
 
 const HISTORY_MAX = 50;
