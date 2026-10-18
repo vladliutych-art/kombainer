@@ -91,13 +91,29 @@ function memoryKV(): KV {
 // Храним на globalThis, чтобы временная память переживала перезагрузку модулей при разработке
 const g = globalThis as unknown as { __kombainerKV?: KV };
 
+/**
+ * Адрес и ключ базы. Интеграция Vercel называет переменные по выбранному префиксу
+ * (KV_REST_API_URL, STORAGE_KV_REST_API_URL…), поэтому ищем по окончанию имени.
+ */
+function credentials() {
+  const env = process.env;
+  const pick = (exact: string[], suffix: string) =>
+    exact.map((k) => env[k]).find(Boolean) ??
+    Object.entries(env).find(([k, v]) => v && k.endsWith(suffix) && !k.includes("READ_ONLY"))?.[1];
+  return {
+    url: pick(["UPSTASH_REDIS_REST_URL", "KV_REST_API_URL"], "REST_API_URL"),
+    token: pick(["UPSTASH_REDIS_REST_TOKEN", "KV_REST_API_TOKEN"], "REST_API_TOKEN"),
+  };
+}
+
 export function getKV(): KV {
   if (g.__kombainerKV) return g.__kombainerKV;
-  const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
+  const { url, token } = credentials();
   g.__kombainerKV = url && token ? redisKV(new Redis({ url, token })) : memoryKV();
   return g.__kombainerKV;
 }
 
-export const hasDatabase = () =>
-  !!((process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL) && (process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN));
+export const hasDatabase = () => {
+  const { url, token } = credentials();
+  return !!(url && token);
+};
