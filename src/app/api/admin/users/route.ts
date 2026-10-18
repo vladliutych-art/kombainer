@@ -17,7 +17,8 @@ export async function GET() {
 }
 
 const Action = z.object({
-  token: z.string().min(16).max(64),
+  // tg_<id> — аккаунт Telegram; длинные строки — заявки старого образца
+  token: z.string().regex(/^(tg_\d{1,20}|[A-Za-z0-9_-]{16,64})$/),
   action: z.enum(["approve", "reject", "disable", "limit"]),
   limit: z.number().int().min(0).max(500).optional(),
 });
