@@ -1,17 +1,68 @@
 "use client";
 
-import { Card, Field, PageTitle, inputCls } from "@/components/ui";
+import { useRef, useState } from "react";
+import { Download, ShieldCheck, Upload } from "lucide-react";
+import { Button, Card, Field, PageTitle, inputCls } from "@/components/ui";
+import { ErrorNote } from "@/components/ai";
 import { useStore } from "@/lib/store";
+import { exportBackup, importBackup } from "@/lib/backup";
 import type { Country, Currency, TaxMode } from "@/lib/types";
 
 export default function SettingsPage() {
   const { ready, settings: s, updateSettings } = useStore();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   if (!ready) return <div className="text-muted">Загрузка…</div>;
 
   return (
     <div className="mx-auto max-w-3xl">
       <PageTitle title="Настройки" subtitle="От этих настроек зависят валюта, налоги и расчёт прибыли во всех модулях." />
       <div className="flex flex-col gap-4">
+        <Card>
+          <h2 className="mb-1 flex items-center gap-2 font-bold">
+            <ShieldCheck className="h-4 w-4 text-brand" /> Резервная копия
+          </h2>
+          <p className="mb-4 text-sm text-muted">
+            Отчёты, себестоимость, расчёты, шаблоны и история хранятся только в этом браузере. Сохраните копию в файл — пригодится при очистке браузера или переходе на другой компьютер.
+          </p>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (!f) return;
+              setError(null);
+              if (!window.confirm("Текущие данные в этом браузере заменятся данными из файла. Продолжить?")) return;
+              try {
+                const n = await importBackup(f);
+                setNote(`Восстановлено разделов: ${n}. Страница перезагрузится.`);
+                setTimeout(() => window.location.reload(), 800);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Не удалось восстановить данные.");
+              }
+            }}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              onClick={() => {
+                const n = exportBackup();
+                setError(null);
+                setNote(`Сохранено разделов: ${n}. Файл скачан — храните его в надёжном месте.`);
+              }}
+            >
+              <Download className="h-4 w-4" /> Сохранить мои данные в файл
+            </Button>
+            <Button variant="secondary" onClick={() => fileRef.current?.click()}>
+              <Upload className="h-4 w-4" /> Восстановить из файла
+            </Button>
+          </div>
+          {note && <div className="mt-3 rounded-lg bg-brand-soft p-2.5 text-sm">{note}</div>}
+          {error && <div className="mt-3"><ErrorNote text={error} /></div>}
+        </Card>
         <Card>
           <h2 className="mb-4 font-bold">Страна и валюта</h2>
           <div className="grid gap-4 md:grid-cols-2">

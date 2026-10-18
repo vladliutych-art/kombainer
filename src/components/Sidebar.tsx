@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Menu, X } from "lucide-react";
+import { LayoutDashboard, Menu, X } from "lucide-react";
 import { Logo } from "./Logo";
 import { MODULES, SETTINGS_MODULE } from "@/lib/modules";
 import { useStore } from "@/lib/store";
@@ -65,6 +65,7 @@ export function Sidebar() {
 
   const nav = (
     <nav className="flex flex-col gap-1">
+      <NavLink href="/app" title="Обзор" Icon={LayoutDashboard} onClick={close} />
       {MODULES.map((m) => (
         <NavLink key={m.slug} href={m.href} title={m.title} Icon={m.icon} soon={!m.ready} beta={m.beta} badge={m.slug === "news" ? unreadNews : undefined} onClick={close} />
       ))}
@@ -76,7 +77,7 @@ export function Sidebar() {
   return (
     <>
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface px-4 py-3 lg:hidden">
-        <Logo href="/app/profit" />
+        <Logo href="/app" />
         <button onClick={() => setOpen(!open)} aria-label="Меню" className="rounded-lg p-2 hover:bg-brand-soft">
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -84,7 +85,7 @@ export function Sidebar() {
       {open && <div className="border-b border-border bg-surface p-3 lg:hidden">{nav}</div>}
 
       <aside className="hidden w-64 shrink-0 flex-col gap-6 border-r border-border bg-surface p-4 lg:flex lg:min-h-screen">
-        <Logo href="/app/profit" />
+        <Logo href="/app" />
         {nav}
         <div className="mt-auto rounded-lg bg-accent-soft p-3 text-xs text-[#6b4700]">
           Бета-версия. Данные хранятся только в вашем браузере.

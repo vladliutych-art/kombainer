@@ -134,7 +134,7 @@ export default function CardsPage() {
         subtitle="Вставьте всё, что знаете о товаре, — ИИ напишет заголовки, описание, преимущества и поисковые запросы по правилам WB и Ozon. Любой блок можно поправить или переписать."
       />
       <div className="grid gap-5 lg:grid-cols-12">
-        <Card className="h-fit lg:col-span-5">
+        <Card className="h-fit min-w-0 lg:col-span-5">
           <div className="mb-4 flex gap-2">
             {(["both", "wb", "ozon"] as const).map((mp) => (
               <button
@@ -152,7 +152,7 @@ export default function CardsPage() {
               <button
                 key={m}
                 onClick={() => setMode(m)}
-                className={`flex-1 rounded-md py-1.5 font-semibold ${mode === m ? "bg-brand-soft text-brand" : "text-muted hover:text-foreground"}`}
+                className={`min-w-0 flex-1 rounded-md px-1 py-1.5 text-xs font-semibold sm:text-sm ${mode === m ? "bg-brand-soft text-brand" : "text-muted hover:text-foreground"}`}
               >
                 {m === "quick" ? "Быстро: одним текстом" : "Подробно: по полям"}
               </button>
@@ -202,7 +202,7 @@ export default function CardsPage() {
           </button>
         </Card>
 
-        <div className="flex flex-col gap-4 lg:col-span-7">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
           {error && <ErrorNote text={error} />}
           {result && d ? (
             <>
