@@ -2,7 +2,6 @@ import {
   BarChart3,
   Bell,
   Calculator,
-  Image as ImageIcon,
   MessageSquareText,
   PenLine,
   Plug,
@@ -46,23 +45,13 @@ export const MODULES: AppModule[] = [
   {
     slug: "cards",
     href: "/app/cards",
-    title: "Карточки",
-    short: "Заголовок, описание и ключевые слова",
+    title: "Карточка товара",
+    short: "Тексты, главное фото и инфографика",
     description:
-      "ИИ пишет продающий заголовок, описание и подбирает ключевые слова под требования Wildberries и Ozon.",
+      "Фото и пара слов о товаре — ИИ напишет заголовки, описание и ключевые слова, поставит товар в красивую сцену и соберёт слайды инфографики.",
     icon: PenLine,
     ready: true,
     beta: true,
-  },
-  {
-    slug: "infographics",
-    href: "/app/infographics",
-    title: "Инфографика",
-    short: "Картинки для карточки по шаблонам",
-    description:
-      "Готовые шаблоны инфографики: загрузите фото товара, впишите преимущества — получите слайды для карточки.",
-    icon: ImageIcon,
-    ready: true,
   },
   {
     slug: "reviews",

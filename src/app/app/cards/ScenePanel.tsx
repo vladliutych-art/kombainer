@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Download, Eraser, ImagePlus, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { Button, Card, Field, inputCls } from "@/components/ui";
 import { ErrorNote } from "@/components/ai";
@@ -19,19 +19,22 @@ export interface ScenePhoto {
  * «Товар в сцене»: нейросеть рисует только фон-сцену, а товар остаётся настоящим —
  * мы ставим вырезанное фото поверх и добавляем тень.
  */
-export function ScenePanel({
-  photos,
-  busyPhotoId,
-  onRemoveBg,
-  onUseAsBackground,
-  fileName,
-}: {
+export interface SceneHandle {
+  /** Нарисовать сцену (для «Сделать всё сразу»). true — получилось */
+  generate: (sceneId: string) => Promise<boolean>;
+  /** Готовое главное фото в JPEG или null, если сцены ещё нет */
+  toBlob: () => Promise<Blob | null>;
+}
+
+interface Props {
   photos: ScenePhoto[];
   busyPhotoId: string | null;
   onRemoveBg: (id: string) => void;
   onUseAsBackground: (img: HTMLImageElement, url: string) => void;
   fileName: string;
-}) {
+}
+
+export const ScenePanel = forwardRef<SceneHandle, Props>(function ScenePanel({ photos, busyPhotoId, onRemoveBg, onUseAsBackground, fileName }, ref) {
   const [photoId, setPhotoId] = useState<string | null>(null);
   const [scene, setScene] = useState(SCENES[0].id);
   const [custom, setCustom] = useState("");
@@ -55,7 +58,7 @@ export function ScenePanel({
     if (ctx && result) renderScene(ctx, { image: result.img, w: result.img.naturalWidth, h: result.img.naturalHeight }, source, bounds, layout);
   });
 
-  async function generate() {
+  async function generate(sceneId = scene, customText = custom): Promise<boolean> {
     setBusy(true);
     setError(null);
     setLocked(false);
@@ -63,12 +66,12 @@ export function ScenePanel({
       const res = await fetch("/api/ai/scene", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(custom.trim() ? { custom: custom.trim() } : { scene }),
+        body: JSON.stringify(customText.trim() ? { custom: customText.trim() } : { scene: sceneId }),
       });
       const j = await res.json().catch(() => ({ ok: false, error: "Нет связи с сервером." }));
       if (j.locked) {
         setLocked(true);
-        return;
+        return false;
       }
       if (!j.ok) throw new Error(j.error);
       const img = new Image();
@@ -79,12 +82,35 @@ export function ScenePanel({
       });
       setResult({ img, url: j.image });
       setRemaining(j.remaining ?? null);
+      return true;
     } catch (e) {
       setError(e instanceof Error && e.message ? e.message : "Не удалось создать фон.");
+      return false;
     } finally {
       setBusy(false);
     }
   }
+
+  /** Рисуем заново в отдельном canvas: так фото готово, даже если превью ещё не показано */
+  function toBlob(): Promise<Blob | null> {
+    if (!result) return Promise.resolve(null);
+    const cv = document.createElement("canvas");
+    cv.width = W;
+    cv.height = H;
+    const ctx = cv.getContext("2d");
+    if (!ctx) return Promise.resolve(null);
+    renderScene(ctx, { image: result.img, w: result.img.naturalWidth, h: result.img.naturalHeight }, source, bounds, layout);
+    return new Promise((r) => cv.toBlob(r, "image/jpeg", 0.92));
+  }
+
+  useImperativeHandle(ref, () => ({
+    generate: (id) => {
+      setScene(id);
+      setCustom("");
+      return generate(id, "");
+    },
+    toBlob,
+  }));
 
   function download() {
     canvas.current?.toBlob(
@@ -113,7 +139,7 @@ export function ScenePanel({
 
       {photos.length === 0 ? (
         <p className="flex items-center gap-2 rounded-lg bg-background p-3 text-sm text-muted">
-          <ImagePlus className="h-4 w-4 shrink-0" /> Сначала загрузите фото товара в блоке «Фото товара».
+          <ImagePlus className="h-4 w-4 shrink-0" /> Сначала загрузите фото товара в шаге 1.
         </p>
       ) : (
         <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_260px]">
@@ -167,7 +193,7 @@ export function ScenePanel({
               <input className={inputCls} value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={300} placeholder="Необязательно" />
             </Field>
 
-            <Button onClick={generate} disabled={busy}>
+            <Button onClick={() => generate()} disabled={busy}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : result ? <RefreshCw className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
               {busy ? "Рисуем сцену…" : result ? "Другой вариант" : "Создать фон"}
             </Button>
@@ -196,4 +222,4 @@ export function ScenePanel({
       )}
     </Card>
   );
-}
+});

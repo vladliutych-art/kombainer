@@ -21,3 +21,19 @@ export const SCENES: ScenePreset[] = [
 /** Общая часть описания: пустое место в центре под товар, без текста и людей. */
 export const SCENE_SUFFIX =
   ", empty surface in the foreground center with free space for a product, professional product photography backdrop, soft natural light, shallow depth of field, photorealistic, high detail, no text, no people, no objects in the center";
+
+/** Подбор сцены по описанию товара для «Сделать всё сразу». Порядок важен: первое совпадение побеждает. */
+const SCENE_RULES: [RegExp, string][] = [
+  [/игрушк|детск|малыш|младен|ребён|ребен|погрем|пазл/i, "kids"],
+  [/крем|шампун|мыл|гел[ья] для|сыворот|космет|маск[аи] для|зубн|полотенц|ванн/i, "bathroom"],
+  [/ноутбук|клавиатур|мыш[ьк]|наушник|гаджет|чехол|зарядк|кабел|канцел|ручк|блокнот|ежедневник/i, "desk"],
+  [/кружк|термо|посуд|сковород|кастрюл|нож|тарел|чай|кофе|бутыл|контейнер|кухн|ложк|вилк|бокал|стакан/i, "wood"],
+  [/свеч|ваз|декор|подушк|плед|ламп|светильник|рамк|постер|часы настен/i, "living"],
+  [/палатк|поход|турист|рыбал|спорт|велос|гантел|коврик для йог|фляг/i, "nature"],
+  [/кольц|серьг|браслет|цепочк|украшен|часы|парфюм|духи|кошел|ремень|очки/i, "dark"],
+  [/пляж|купальн|солнцезащит|панам|шлёпан|шлепан/i, "beach"],
+];
+
+export function pickScene(text: string): string {
+  return SCENE_RULES.find(([re]) => re.test(text))?.[1] ?? "podium";
+}

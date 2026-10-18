@@ -62,7 +62,6 @@ export async function POST(req: Request) {
     const r = await run<{ image?: string }>("@cf/black-forest-labs/flux-1-schnell", {
       prompt: base + SCENE_SUFFIX,
       steps: 6,
-      seed: Math.floor(Math.random() * 1e9),
     });
     if (!r.image) throw new Error("пустой ответ");
     return Response.json({ ok: true, image: `data:image/jpeg;base64,${r.image}`, remaining: use.remaining });
