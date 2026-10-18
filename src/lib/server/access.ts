@@ -127,3 +127,40 @@ export async function updateUser(token: string, patch: { status?: AccessStatus; 
   await saveUser(next);
   return next;
 }
+
+/** ИИ-фоны (картинки) считаем отдельно от текстов: у генератора свой бесплатный дневной лимит */
+export const SCENE_LIMIT = Number(process.env.AI_SCENE_DAILY_LIMIT ?? 10);
+export const SCENE_GLOBAL_LIMIT = Number(process.env.AI_SCENE_GLOBAL_DAILY_LIMIT ?? 150);
+const SK = {
+  usage: (t: string, day: string) => `scene:usage:${t}:${day}`,
+  global: (day: string) => `scene:global:${day}`,
+};
+
+/** Списывает один ИИ-фон у одобренного пользователя. */
+export async function takeScene(token: string | null): Promise<UseResult> {
+  if (!token) return { ok: false, reason: "no-access" };
+  const user = await getUser(token);
+  if (!user || user.status !== "approved") return { ok: false, reason: "no-access" };
+  const kv = getKV();
+  const day = today();
+  const used = await kv.incr(SK.usage(token, day), DAY);
+  if (used > SCENE_LIMIT) {
+    await kv.decr(SK.usage(token, day));
+    return { ok: false, reason: "limit" };
+  }
+  const all = await kv.incr(SK.global(day), DAY);
+  if (all > SCENE_GLOBAL_LIMIT) {
+    await kv.decr(SK.global(day));
+    await kv.decr(SK.usage(token, day));
+    return { ok: false, reason: "global" };
+  }
+  return { ok: true, remaining: SCENE_LIMIT - used };
+}
+
+export async function refundScene(token: string | null) {
+  if (!token) return;
+  const kv = getKV();
+  const day = today();
+  await kv.decr(SK.usage(token, day));
+  await kv.decr(SK.global(day));
+}

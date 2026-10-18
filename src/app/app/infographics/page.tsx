@@ -22,6 +22,7 @@ import {
   type Slide,
   type SlideData,
 } from "@/lib/infographic";
+import { ScenePanel } from "./ScenePanel";
 
 const BADGES = ["", "Хит", "Новинка", "−20%", "Подарок"];
 const MAX_BENEFITS = 5;
@@ -474,6 +475,17 @@ export default function InfographicsPage() {
               900×1200 px, 3:4. Не размещайте на инфографике цены, контакты и ссылки — площадки за это снижают карточку.
             </p>
           </Card>
+
+          <ScenePanel
+            photos={photos}
+            busyPhotoId={bgBusy?.id ?? null}
+            onRemoveBg={(id) => {
+              const p = photos.find((x) => x.id === id);
+              if (p) removeBg(p);
+            }}
+            onUseAsBackground={(img, url) => setBg({ kind: "image", img, url })}
+            fileName={safeName}
+          />
         </div>
       </div>
     </div>

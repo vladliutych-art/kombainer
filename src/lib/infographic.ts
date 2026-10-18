@@ -517,3 +517,80 @@ function renderCover(c: Ctx, d: SlideData, template: CoverTemplate, title: strin
     }
   }
 }
+
+/** Где в картинке сам товар: рамка непрозрачных пикселей (у фото без фона много пустых полей). */
+export function opaqueBounds(src: PhotoSource): { x: number; y: number; w: number; h: number } {
+  const full = { x: 0, y: 0, w: src.w, h: src.h };
+  const k = Math.min(1, 300 / Math.max(src.w, src.h));
+  const cw = Math.max(1, Math.round(src.w * k));
+  const ch = Math.max(1, Math.round(src.h * k));
+  const cv = document.createElement("canvas");
+  cv.width = cw;
+  cv.height = ch;
+  const c = cv.getContext("2d", { willReadFrequently: true });
+  if (!c) return full;
+  c.drawImage(src.image, 0, 0, cw, ch);
+  const { data } = c.getImageData(0, 0, cw, ch);
+  let x0 = cw, y0 = ch, x1 = -1, y1 = -1;
+  for (let y = 0; y < ch; y++)
+    for (let x = 0; x < cw; x++)
+      if (data[(y * cw + x) * 4 + 3] > 16) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+  if (x1 < 0) return full;
+  return { x: x0 / k, y: y0 / k, w: (x1 - x0 + 1) / k, h: (y1 - y0 + 1) / k };
+}
+
+export interface SceneLayout {
+  /** Размер товара: 1 — обычный */
+  scale: number;
+  /** Где стоит низ товара: доля высоты кадра */
+  floor: number;
+}
+
+export const DEFAULT_SCENE_LAYOUT: SceneLayout = { scale: 1, floor: 0.86 };
+
+/** Товар в ИИ-сцене: фон на весь кадр, товар стоит на поверхности, под ним мягкая тень. */
+export function renderScene(
+  ctx: CanvasRenderingContext2D,
+  scene: PhotoSource,
+  photo: PhotoSource | null,
+  bounds: { x: number; y: number; w: number; h: number } | null,
+  layout: SceneLayout,
+) {
+  ctx.save();
+  ctx.clearRect(0, 0, W, H);
+  drawCover(ctx, scene.image, scene.w, scene.h);
+  if (photo && bounds) {
+    const k = Math.min((W * 0.62) / bounds.w, (H * 0.55) / bounds.h) * layout.scale;
+    const iw = bounds.w * k;
+    const ih = bounds.h * k;
+    const x = (W - iw) / 2;
+    const bottom = H * layout.floor;
+    // Контактная тень: тёмный овал прямо под товаром
+    const sw = iw * 0.9;
+    const sh = Math.max(18, iw * 0.09);
+    const g = ctx.createRadialGradient(W / 2, bottom, 1, W / 2, bottom, sw / 2);
+    g.addColorStop(0, "rgba(0,0,0,0.38)");
+    g.addColorStop(0.55, "rgba(0,0,0,0.16)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.save();
+    ctx.translate(W / 2, bottom);
+    ctx.scale(1, sh / sw);
+    ctx.translate(-W / 2, -bottom);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(W / 2, bottom, sw / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    // Мягкая общая тень и сам товар
+    ctx.shadowColor = "rgba(0,0,0,0.22)";
+    ctx.shadowBlur = 36;
+    ctx.shadowOffsetY = 14;
+    ctx.drawImage(photo.image, bounds.x, bounds.y, bounds.w, bounds.h, x, bottom - ih, iw, ih);
+  }
+  ctx.restore();
+}
