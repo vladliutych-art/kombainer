@@ -1,16 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, KeyRound, ShieldCheck, Upload } from "lucide-react";
+import { Download, KeyRound, ShieldCheck, Upload, UserRound } from "lucide-react";
 import { Button, Card, Field, PageTitle, inputCls } from "@/components/ui";
 import { ErrorNote } from "@/components/ai";
 import { AccessCard } from "@/components/access";
+import { AccountStatus, TelegramLogin } from "@/components/account";
 import { useStore } from "@/lib/store";
 import { exportBackup, importBackup } from "@/lib/backup";
 import type { Country, Currency, TaxMode } from "@/lib/types";
 
 export default function SettingsPage() {
-  const { ready, settings: s, updateSettings } = useStore();
+  const { ready, settings: s, updateSettings, account } = useStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -20,6 +21,25 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-3xl">
       <PageTitle title="Настройки" subtitle="От этих настроек зависят валюта, налоги и расчёт прибыли во всех модулях." />
       <div className="flex flex-col gap-4">
+        <Card>
+          <h2 className="mb-1 flex items-center gap-2 font-bold">
+            <UserRound className="h-4 w-4 text-brand" /> Аккаунт
+          </h2>
+          {account ? (
+            <>
+              <p className="mb-3 text-sm text-muted">Отчёты, себестоимость, расчёты и история сохраняются в аккаунте — открывайте кабинет с любого устройства, войдя через тот же Telegram.</p>
+              <AccountStatus />
+            </>
+          ) : (
+            <>
+              <p className="mb-3 text-sm text-muted">
+                Сейчас данные хранятся только в этом браузере. Войдите через Telegram — всё, что вы уже загрузили, перенесётся в аккаунт и будет доступно с любого устройства.
+              </p>
+              <TelegramLogin />
+            </>
+          )}
+        </Card>
+
         <Card>
           <h2 className="mb-1 flex items-center gap-2 font-bold">
             <KeyRound className="h-4 w-4 text-brand" /> Доступ к нейросети
@@ -35,7 +55,9 @@ export default function SettingsPage() {
             <ShieldCheck className="h-4 w-4 text-brand" /> Резервная копия
           </h2>
           <p className="mb-4 text-sm text-muted">
-            Отчёты, себестоимость, расчёты, шаблоны и история хранятся только в этом браузере. Сохраните копию в файл — пригодится при очистке браузера или переходе на другой компьютер.
+            {account
+              ? "Можно дополнительно сохранить все данные в файл — на всякий случай или чтобы передать их другому человеку."
+              : "Отчёты, себестоимость, расчёты, шаблоны и история хранятся только в этом браузере. Сохраните копию в файл — пригодится при очистке браузера или переходе на другой компьютер."}
           </p>
           <input
             ref={fileRef}

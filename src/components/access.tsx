@@ -2,25 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Clock, KeyRound, Send, XCircle } from "lucide-react";
-import { Button, Field, inputCls } from "./ui";
+import { Button } from "./ui";
+import { TelegramLogin } from "./account";
 
-const TOKEN_KEY = "kombainer.clientToken";
-
-/** Случайный идентификатор этого браузера: по нему админ выдаёт доступ к ИИ. */
-export function getClientToken(): string {
-  try {
-    let t = localStorage.getItem(TOKEN_KEY);
-    if (!t || !/^[A-Za-z0-9_-]{16,64}$/.test(t)) {
-      t = crypto.randomUUID().replace(/-/g, "");
-      localStorage.setItem(TOKEN_KEY, t);
-    }
-    return t;
-  } catch {
-    return "";
-  }
-}
-
-type Status = "none" | "pending" | "approved" | "rejected" | "disabled";
+type Status = "guest" | "none" | "pending" | "approved" | "rejected" | "disabled";
 
 interface AccessState {
   status: Status;
@@ -32,22 +17,18 @@ export function useAccess() {
   const [state, setState] = useState<AccessState | null>(null);
   const refresh = useCallback(async () => {
     try {
-      const res = await fetch("/api/access/status", { headers: { "x-client-token": getClientToken() }, cache: "no-store" });
+      const res = await fetch("/api/access/status", { cache: "no-store" });
       setState(await res.json());
     } catch {
-      setState({ status: "none" });
+      setState({ status: "guest" });
     }
   }, []);
   useEffect(() => {
     refresh();
   }, [refresh]);
 
-  async function request(name: string, contact: string): Promise<string | null> {
-    const res = await fetch("/api/access/request", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-client-token": getClientToken() },
-      body: JSON.stringify({ name, contact }),
-    });
+  async function request(): Promise<string | null> {
+    const res = await fetch("/api/access/request", { method: "POST" });
     const j = await res.json().catch(() => ({ ok: false, error: "Нет связи с сервером." }));
     if (!j.ok) return j.error ?? "Не удалось отправить заявку.";
     await refresh();
@@ -56,11 +37,9 @@ export function useAccess() {
   return { state, refresh, request };
 }
 
-/** Блок «Доступ к ИИ»: форма заявки или статус. */
+/** Блок «Доступ к ИИ»: вход через Telegram, заявка или статус. */
 export function AccessCard({ compact }: { compact?: boolean }) {
   const { state, request } = useAccess();
-  const [name, setName] = useState("");
-  const [contact, setContact] = useState("");
   const [open, setOpen] = useState(!compact);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +67,7 @@ export function AccessCard({ compact }: { compact?: boolean }) {
       </Box>
     );
 
+  const guest = state.status === "guest";
   return (
     <div className="rounded-lg border border-accent bg-accent-soft/60 p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -109,29 +89,28 @@ export function AccessCard({ compact }: { compact?: boolean }) {
           </Button>
         )}
       </div>
-      {open && (
-        <form
-          className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setBusy(true);
-            setError(await request(name, contact));
-            setBusy(false);
-          }}
-        >
-          <Field label="Как к вам обращаться">
-            <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Иван" required minLength={2} />
-          </Field>
-          <Field label="Telegram или почта">
-            <input className={inputCls} value={contact} onChange={(e) => setContact(e.target.value)} maxLength={120} placeholder="@ivan" required minLength={3} />
-          </Field>
-          <Button type="submit" disabled={busy}>
-            <Send className="h-4 w-4" /> {busy ? "Отправляем…" : "Отправить заявку"}
-          </Button>
-          <p className="text-xs text-muted sm:col-span-3">Контакт нужен, только чтобы связаться с вами по доступу. Его видит лишь администратор сервиса.</p>
-          {error && <p className="text-sm text-danger sm:col-span-3">{error}</p>}
-        </form>
-      )}
+      {open &&
+        (guest ? (
+          <div className="mt-3">
+            <p className="mb-2 text-[#6b4700]">Войдите через Telegram — заявка отправится от вашего имени, а данные кабинета сохранятся в аккаунте.</p>
+            <TelegramLogin />
+          </div>
+        ) : (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Button
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setError(await request());
+                setBusy(false);
+              }}
+            >
+              <Send className="h-4 w-4" /> {busy ? "Отправляем…" : "Отправить заявку"}
+            </Button>
+            <span className="text-xs text-muted">Администратор увидит ваше имя и Telegram, чтобы связаться по доступу.</span>
+            {error && <p className="w-full text-sm text-danger">{error}</p>}
+          </div>
+        ))}
     </div>
   );
 }

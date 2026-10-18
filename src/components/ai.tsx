@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AccessCard, getClientToken } from "./access";
+import { AccessCard } from "./access";
 import { Check, Copy, History, Info, Trash2 } from "lucide-react";
 import type { AiResponse } from "@/lib/ai/schemas";
 import type { HistoryItem } from "@/lib/types";
@@ -11,7 +11,7 @@ export async function callAi<T>(path: string, body: unknown): Promise<AiResponse
   try {
     const res = await fetch(path, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-client-token": getClientToken() },
+      headers: { "Content-Type": "application/json", },
       body: JSON.stringify(body),
     });
     return (await res.json()) as AiResponse<T>;

@@ -4,6 +4,7 @@ import { getKV } from "./kv";
 export type AccessStatus = "pending" | "approved" | "rejected" | "disabled";
 
 export interface AccessUser {
+  /** Идентификатор аккаунта (tg_<id в Telegram>) */
   token: string;
   name: string;
   contact: string;
@@ -31,12 +32,6 @@ const K = {
 
 export const today = () => new Date().toISOString().slice(0, 10);
 
-/** Токен браузера — случайная строка, которую создаёт сайт у посетителя. */
-export function readToken(req: Request): string | null {
-  const t = (req.headers.get("x-client-token") ?? "").trim();
-  return /^[A-Za-z0-9_-]{16,64}$/.test(t) ? t : null;
-}
-
 export async function getUser(token: string) {
   return getKV().getJSON<AccessUser>(K.user(token));
 }
@@ -49,7 +44,7 @@ async function saveUser(u: AccessUser) {
 
 export type RequestResult = { ok: true; user: AccessUser } | { ok: false; error: string; status: number };
 
-/** Заявка на доступ. Повторная заявка обновляет имя и контакт, но не меняет одобренный статус. */
+/** Заявка на доступ от вошедшего пользователя. Повторная заявка обновляет имя и контакт, но не меняет одобренный статус. */
 export async function requestAccess(token: string, name: string, contact: string, ip: string): Promise<RequestResult> {
   const kv = getKV();
   const existing = await getUser(token);

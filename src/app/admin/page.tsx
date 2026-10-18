@@ -117,7 +117,7 @@ export default function AdminPage() {
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold">{u.name}</div>
                   <div className="text-sm text-muted">
-                    {u.contact} · {fmtDate(u.createdAt)}
+                    <Contact value={u.contact} /> · {fmtDate(u.createdAt)}
                   </div>
                 </div>
                 <Button onClick={() => act(u.token, "approve")} disabled={busy === u.token}>
@@ -153,7 +153,7 @@ export default function AdminPage() {
                   <tr key={u.token} className="border-t border-border">
                     <td className="px-4 py-3">
                       <div className="font-semibold">{u.name}</div>
-                      <div className="text-xs text-muted">{u.contact}</div>
+                      <div className="text-xs text-muted"><Contact value={u.contact} /></div>
                     </td>
                     <td className={`num px-3 py-3 text-right ${u.today >= u.limit ? "font-bold text-danger" : ""}`}>{u.today}</td>
                     <td className="num px-3 py-3 text-right">{u.total}</td>
@@ -186,7 +186,7 @@ export default function AdminPage() {
                   <div className="min-w-0 flex-1">
                     <div className="font-semibold">{u.name}</div>
                     <div className="text-sm text-muted">
-                      {u.contact} · {u.status === "rejected" ? "отклонён" : "отключён"} · генераций всего: {u.total}
+                      <Contact value={u.contact} /> · {u.status === "rejected" ? "отклонён" : "отключён"} · генераций всего: {u.total}
                     </div>
                   </div>
                   <Button variant="secondary" onClick={() => act(u.token, "approve")} disabled={busy === u.token}>
@@ -276,5 +276,17 @@ function LimitInput({ value, onSave }: { value: number; onSave: (v: number) => v
       onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
       className="num w-20 rounded-md border border-border px-2 py-1 text-right"
     />
+  );
+}
+
+/** @username из Telegram — ссылкой, чтобы написать человеку в один клик */
+function Contact({ value }: { value: string }) {
+  const m = /^@([A-Za-z0-9_]{4,32})$/.exec(value);
+  return m ? (
+    <a href={`https://t.me/${m[1]}`} target="_blank" rel="noreferrer" className="text-brand hover:underline">
+      {value}
+    </a>
+  ) : (
+    <>{value}</>
   );
 }

@@ -43,5 +43,9 @@ export async function importBackup(file: File): Promise<number> {
     throw new Error("Это не файл резервной копии Комбайнера.");
   const entries = Object.entries(parsed.data).filter(([k]) => k.startsWith(PREFIX));
   for (const [k, v] of entries) localStorage.setItem(k, JSON.stringify(v));
+  // Если человек вошёл в аккаунт, восстановленные данные должны заменить данные аккаунта
+  try {
+    sessionStorage.setItem("kombainer-force-push", "1");
+  } catch {}
   return entries.length;
 }

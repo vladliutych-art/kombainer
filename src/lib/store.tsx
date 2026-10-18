@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -62,8 +63,60 @@ function save(key: string, value: unknown) {
   }
 }
 
+/** Вошедший через Telegram пользователь */
+export interface AccountInfo {
+  name: string;
+  username?: string;
+  photo?: string;
+}
+
+/** Состояние сохранения в аккаунт */
+export type SyncStatus = "off" | "saving" | "saved" | "error";
+
+/** Разделы, которые хранятся в аккаунте на сервере */
+type SyncData = {
+  reports: Report[];
+  costs: Record<string, number>;
+  settings: Settings;
+  history: HistoryItem[];
+  unitSaved: SavedUnit[];
+  newsRead: string[];
+  newsTodo: string[];
+};
+type SyncKey = keyof SyncData;
+const SYNC_KEYS: SyncKey[] = ["reports", "costs", "settings", "history", "unitSaved", "newsRead", "newsTodo"];
+
+/** После восстановления из файла данные браузера главнее данных аккаунта */
+export const FORCE_PUSH_FLAG = "kombainer-force-push";
+
+const byId = <T extends { id: string }>(server: T[] | undefined, local: T[]) => {
+  const base = Array.isArray(server) ? server : [];
+  const ids = new Set(base.map((x) => x.id));
+  return [...base, ...local.filter((x) => !ids.has(x.id))];
+};
+const union = (server: string[] | undefined, local: string[]) => Array.from(new Set([...(Array.isArray(server) ? server : []), ...local]));
+
+/** Объединяет данные аккаунта и браузера: ничего не теряем, при споре главнее аккаунт. */
+function mergeData(server: Partial<SyncData>, local: SyncData): SyncData {
+  return {
+    reports: byId(server.reports, local.reports),
+    costs: { ...local.costs, ...(server.costs ?? {}) },
+    settings: server.settings ? { ...DEFAULT_SETTINGS, ...server.settings } : local.settings,
+    history: byId(server.history, local.history).slice(0, HISTORY_MAX),
+    unitSaved: byId(server.unitSaved, local.unitSaved).slice(0, 50),
+    newsRead: union(server.newsRead, local.newsRead),
+    newsTodo: union(server.newsTodo, local.newsTodo),
+  };
+}
+
 interface Store {
   ready: boolean;
+  /** undefined — ещё проверяем; null — не вошёл */
+  account: AccountInfo | null | undefined;
+  /** Имя бота для кнопки входа; null — вход через Telegram не настроен */
+  bot: string | null;
+  syncStatus: SyncStatus;
+  logout: () => Promise<void>;
   reports: Report[];
   costs: Record<string, number>;
   settings: Settings;
@@ -97,16 +150,96 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [unitSaved, setUnitSaved] = useState<SavedUnit[]>([]);
   const [newsRead, setNewsRead] = useState<string[]>([]);
   const [newsTodo, setNewsTodo] = useState<string[]>([]);
+  const [account, setAccount] = useState<AccountInfo | null | undefined>(undefined);
+  const [bot, setBot] = useState<string | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("off");
+  /** Что последним сохранено в аккаунте: по разделам, в виде JSON */
+  const synced = useRef<Partial<Record<SyncKey, string>> | null>(null);
 
   useEffect(() => {
-    setNewsRead(loadArray<string>(KEYS.newsRead));
-    setNewsTodo(loadArray<string>(KEYS.newsTodo));
-    setHistory(loadArray<HistoryItem>(KEYS.history));
-    setUnitSaved(loadArray<SavedUnit>(KEYS.unitSaved));
-    setReports(loadArray<Report>(KEYS.reports));
-    setCostsState(load(KEYS.costs, {}));
-    setSettings(load(KEYS.settings, DEFAULT_SETTINGS));
-    setReady(true);
+    const local: SyncData = {
+      newsRead: loadArray<string>(KEYS.newsRead),
+      newsTodo: loadArray<string>(KEYS.newsTodo),
+      history: loadArray<HistoryItem>(KEYS.history),
+      unitSaved: loadArray<SavedUnit>(KEYS.unitSaved),
+      reports: loadArray<Report>(KEYS.reports),
+      costs: load(KEYS.costs, {}),
+      settings: load(KEYS.settings, DEFAULT_SETTINGS),
+    };
+    const apply = (d: SyncData) => {
+      setNewsRead(d.newsRead);
+      setNewsTodo(d.newsTodo);
+      setHistory(d.history);
+      setUnitSaved(d.unitSaved);
+      setReports(d.reports);
+      setCostsState(d.costs);
+      setSettings(d.settings);
+    };
+
+    // Если вошли через Telegram — подтягиваем данные аккаунта до показа кабинета
+    (async () => {
+      let data = local;
+      try {
+        const me = await (await fetch("/api/me", { cache: "no-store" })).json();
+        setBot(me.bot ?? null);
+        setAccount(me.account ?? null);
+        if (me.account) {
+          const res = await (await fetch("/api/sync", { cache: "no-store" })).json();
+          if (res.ok) {
+            let force = false;
+            try {
+              force = sessionStorage.getItem(FORCE_PUSH_FLAG) === "1";
+              sessionStorage.removeItem(FORCE_PUSH_FLAG);
+            } catch {}
+            data = force ? local : mergeData(res.data ?? {}, local);
+            // Отмечаем как сохранённое то, что уже лежит в аккаунте: изменившееся отправится само
+            const server = (res.data ?? {}) as Partial<SyncData>;
+            synced.current = Object.fromEntries(SYNC_KEYS.filter((k) => server[k] != null).map((k) => [k, JSON.stringify(server[k])]));
+            setSyncStatus("saved");
+          } else setSyncStatus("error");
+        }
+      } catch {
+        setAccount((a) => (a === undefined ? null : a));
+      }
+      apply(data);
+      setReady(true);
+    })();
+  }, []);
+
+  // Сохранение в аккаунт: через 1,5 с после последнего изменения, только изменившиеся разделы
+  useEffect(() => {
+    if (!ready || !account || !synced.current) return;
+    const current: SyncData = { reports, costs, settings, history, unitSaved, newsRead, newsTodo };
+    const changed = SYNC_KEYS.filter((k) => synced.current![k] !== JSON.stringify(current[k]));
+    if (!changed.length) return;
+    const timer = setTimeout(async () => {
+      setSyncStatus("saving");
+      const payload = Object.fromEntries(changed.map((k) => [k, current[k]]));
+      try {
+        const res = await fetch("/api/sync", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data: payload }),
+        });
+        if (!res.ok) throw new Error();
+        for (const k of changed) synced.current![k] = JSON.stringify(current[k]);
+        setSyncStatus("saved");
+      } catch {
+        setSyncStatus("error");
+      }
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [ready, account, reports, costs, settings, history, unitSaved, newsRead, newsTodo]);
+
+  const logout = useCallback(async () => {
+    try {
+      await fetch("/api/auth/telegram", { method: "DELETE" });
+    } catch {}
+    // Данные остаются в аккаунте; из браузера убираем, чтобы их не увидел следующий человек
+    try {
+      for (const k of Object.values(KEYS)) localStorage.removeItem(k);
+    } catch {}
+    window.location.href = "/app";
   }, []);
 
   useEffect(() => {
@@ -186,6 +319,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider
       value={{
         ready,
+        account,
+        bot,
+        syncStatus,
+        logout,
         reports,
         costs,
         settings,

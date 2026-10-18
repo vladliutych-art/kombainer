@@ -90,7 +90,7 @@ export default function ProfitPage() {
       <input
         ref={fileRef}
         type="file"
-        accept=".xlsx,.xls,.csv"
+        accept=".xlsx,.xls,.csv,.zip"
         multiple
         className="hidden"
         onChange={(e) => onFiles(e.target.files)}

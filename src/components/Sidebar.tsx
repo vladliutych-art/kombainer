@@ -8,6 +8,7 @@ import { Logo } from "./Logo";
 import { MODULES, SETTINGS_MODULE } from "@/lib/modules";
 import { useStore } from "@/lib/store";
 import { relevantChanges } from "@/lib/news";
+import { AccountStatus, TelegramLogin } from "./account";
 
 function NavLink({
   href,
@@ -60,7 +61,7 @@ function NavLink({
 export function Sidebar() {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
-  const { ready, settings, reports, newsRead } = useStore();
+  const { ready, settings, reports, newsRead, account } = useStore();
   const unreadNews = ready ? relevantChanges(settings, reports).filter((c) => !newsRead.includes(c.id)).length : 0;
 
   const nav = (
@@ -82,13 +83,31 @@ export function Sidebar() {
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </header>
-      {open && <div className="border-b border-border bg-surface p-3 lg:hidden">{nav}</div>}
+      {open && (
+        <div className="border-b border-border bg-surface p-3 lg:hidden">
+          {nav}
+          {account && (
+            <div className="mt-3 border-t border-border pt-3">
+              <AccountStatus />
+            </div>
+          )}
+        </div>
+      )}
 
       <aside className="hidden w-64 shrink-0 flex-col gap-6 border-r border-border bg-surface p-4 lg:flex lg:min-h-screen">
         <Logo href="/app" />
         {nav}
-        <div className="mt-auto rounded-lg bg-accent-soft p-3 text-xs text-[#6b4700]">
-          Бета-версия. Данные хранятся только в вашем браузере.
+        <div className="mt-auto">
+          {account ? (
+            <AccountStatus compact />
+          ) : (
+            account === null && (
+              <div className="rounded-lg bg-accent-soft p-3 text-xs text-[#6b4700]">
+                <p className="mb-2">Бета-версия. Без входа данные хранятся только в этом браузере.</p>
+                <TelegramLogin size="medium" />
+              </div>
+            )
+          )}
         </div>
       </aside>
     </>

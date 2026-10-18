@@ -42,6 +42,8 @@ function findCol(headers: string[], ...patterns: string[]): number {
 
 const WB_MARKERS = ["вайлдберриз реализовал", "к перечислению продавцу"];
 const OZON_MARKERS = ["тип начисления", "за продажу или возврат"];
+/** «Отчёт о реализации» Ozon: в нём нет комиссий и услуг — подсказываем, какой отчёт нужен */
+const OZON_REALIZATION = "реализовано на сумму";
 
 function detect(headers: string[]): Marketplace | null {
   if (WB_MARKERS.some((m) => headers.some((h) => h.includes(m)))) return "wb";
@@ -52,8 +54,12 @@ function detect(headers: string[]): Marketplace | null {
 
 function findHeaderRow(rows: Cell[][]): number {
   for (let i = 0; i < Math.min(rows.length, 30); i++) {
-    const hs = rows[i].map(norm);
+    const hs = (rows[i] ?? []).map(norm);
     if (detect(hs)) return i;
+    if (hs.some((h) => h.includes(OZON_REALIZATION)))
+      throw new Error(
+        "Это «Отчёт о реализации» Ozon — в нём нет комиссий, логистики и других удержаний. Скачайте «Начисления»: Финансы → Начисления → Скачать.",
+      );
   }
   return -1;
 }
@@ -81,6 +87,10 @@ class Acc {
   }
 }
 
+/** Обоснования, которые означают продажу или возврат самого товара */
+const WB_SALE = /^(продажа|корректная продажа|коррекция продаж|сторно возврат)/;
+const WB_RETURN = /^(возврат|корректный возврат|коррекция возврат|сторно продаж)/;
+
 function parseWb(rows: Cell[][], h: string[], acc: Acc) {
   const c = {
     doc: findCol(h, "тип документа"),
@@ -88,47 +98,69 @@ function parseWb(rows: Cell[][], h: string[], acc: Acc) {
     sku: findCol(h, "артикул поставщика", "артикул продавца"),
     name: findCol(h, "название", "наименование"),
     qty: findCol(h, "кол-во", "количество"),
-    retail: findCol(h, "вайлдберриз реализовал товар"),
-    forPay: findCol(h, "к перечислению продавцу"),
+    retail: findCol(h, "вайлдберриз реализовал товар (пр)", "вайлдберриз реализовал товар"),
+    forPay: findCol(h, "к перечислению продавцу за реализованный товар", "к перечислению продавцу"),
     delivery: findCol(h, "услуги по доставке товара покупателю"),
+    rebill: findCol(h, "возмещение издержек по перевозке/по складским операциям с товаром", "возмещение издержек по перевозке"),
     fines: findCol(h, "общая сумма штрафов", "штрафы"),
     storage: findCol(h, "хранение"),
     deductions: findCol(h, "удержания"),
-    acceptance: findCol(h, "платная приемка", "операции на приемке"),
+    acceptance: findCol(h, "операции на приемке", "платная приемка"),
+    rewardFix: findCol(h, "корректировка вознаграждения вайлдберриз (вв)", "корректировка вознаграждения вайлдберриз"),
+    loyaltyCost: findCol(h, "стоимость участия в программе лояльности"),
+    loyaltyPoints: findCol(h, "сумма баллов, удержанных по программе лояльности", "сумма удержанная за начисленные баллы программы лояльности"),
+    loyaltyComp: findCol(h, "компенсация скидки по программе лояльности"),
   };
   if (c.retail < 0 || c.forPay < 0)
     throw new Error(
-      "Не нашли колонки «Вайлдберриз реализовал Товар» и «К перечислению Продавцу».",
+      "Не нашли колонки «Вайлдберриз реализовал Товар (Пр)» и «К перечислению Продавцу». Скачайте «Детализацию» еженедельного отчёта.",
     );
 
   const get = (r: Cell[], i: number) => (i >= 0 ? r[i] : undefined);
+  const num = (r: Cell[], i: number) => toNum(get(r, i));
   for (const r of rows) {
     if (!r || r.every((v) => v == null || v === "")) continue;
     const sku = String(get(r, c.sku) ?? "").trim();
     const name = String(get(r, c.name) ?? "").trim();
     const reason = norm(get(r, c.reason));
     const doc = norm(get(r, c.doc));
-    const retail = toNum(get(r, c.retail));
-    const forPay = toNum(get(r, c.forPay));
-    const qty = Math.abs(toNum(get(r, c.qty)));
+    const retail = num(r, c.retail);
+    const forPay = num(r, c.forPay);
+    const qty = Math.abs(num(r, c.qty));
 
-    const isReturn = reason.includes("возврат") || doc.includes("возврат");
-    const isSale = reason.includes("продажа") || doc.includes("продажа");
-    if ((isSale || isReturn) && (retail !== 0 || forPay !== 0) && sku) {
-      const row = acc.row(sku, name);
-      const sign = isReturn ? -1 : 1;
-      row.revenue += sign * retail;
-      row.commission += sign * (retail - forPay);
-      if (isReturn) row.returned += qty;
-      else row.sold += qty;
+    // Суммы в строках возврата положительные — вычитаем их по типу документа
+    const sign = doc.startsWith("возврат")
+      ? -1
+      : doc.startsWith("продажа")
+        ? 1
+        : c.doc < 0 && WB_RETURN.test(reason)
+          ? -1
+          : c.doc < 0 && WB_SALE.test(reason)
+            ? 1
+            : 0;
+    const isGoods = reason ? WB_SALE.test(reason) || WB_RETURN.test(reason) : sign !== 0;
+    const t = acc.target(sku, name);
+
+    if ((retail !== 0 || forPay !== 0) && sign !== 0) {
+      if (isGoods && sku) {
+        const row = acc.row(sku, name);
+        row.revenue += sign * retail;
+        row.commission += sign * (retail - forPay);
+        if (sign < 0) row.returned += qty;
+        else row.sold += qty;
+      } else {
+        // Компенсации ущерба, платная доставка и прочие выплаты по документу: доход уменьшает прочие расходы
+        t.other -= sign * forPay;
+      }
     }
 
-    const t = acc.target(sku, name);
-    t.logistics += toNum(get(r, c.delivery));
-    t.fines += toNum(get(r, c.fines));
-    t.storage += toNum(get(r, c.storage));
-    t.other += toNum(get(r, c.deductions));
-    t.acceptance += toNum(get(r, c.acceptance));
+    t.logistics += num(r, c.delivery) + num(r, c.rebill);
+    t.fines += num(r, c.fines);
+    t.storage += num(r, c.storage);
+    t.other += num(r, c.deductions);
+    t.acceptance += num(r, c.acceptance);
+    t.commission += num(r, c.rewardFix);
+    t.ads += num(r, c.loyaltyCost) + num(r, c.loyaltyPoints) - num(r, c.loyaltyComp);
   }
 }
 
@@ -171,17 +203,76 @@ function parseOzon(rows: Cell[][], h: string[], acc: Acc) {
       continue;
     }
 
-    const cost = -toNum(r[c.total]);
+    classifyOzonCost(type, acc.target(sku, name), -toNum(r[c.total]));
+  }
+}
+
+/** Раскладывает расход Ozon по статьям по названию начисления. */
+function classifyOzonCost(type: string, t: MpCosts, cost: number) {
+  if (/хранен|размещен/.test(type)) t.storage += cost;
+  else if (/продвиж|реклам|трафарет|клик|бонус|отзыв|premium|подписк/.test(type)) t.ads += cost;
+  else if (/эквайринг/.test(type)) t.commission += cost;
+  else if (/штраф|недовложен|нарушен|ошибок/.test(type)) t.fines += cost;
+  else if (/приемк|кросс-док|поставк/.test(type)) t.acceptance += cost;
+  else if (OZON_LOGISTICS.test(type) || /доставк/.test(type)) t.logistics += cost;
+  else t.other += cost;
+}
+
+/** Ozon «Начисления» с 2025 года: колонки «Группа услуг», «Тип начисления», «Сумма итого, руб.» */
+function parseOzonV2(rows: Cell[][], h: string[], acc: Acc) {
+  const c = {
+    group: findCol(h, "группа услуг"),
+    type: findCol(h, "тип начисления"),
+    sku: findCol(h, "артикул"),
+    name: findCol(h, "название товара", "название товара или услуги", "название"),
+    qty: findCol(h, "количество"),
+    total: findCol(h, "сумма итого, руб.", "сумма итого, руб", "сумма итого"),
+  };
+  if (c.type < 0 || c.total < 0)
+    throw new Error("Не нашли колонки «Тип начисления» и «Сумма итого». Скачайте «Начисления» из раздела «Финансы».");
+
+  for (const r of rows) {
+    if (!r || r.every((v) => v == null || v === "")) continue;
+    const type = norm(r[c.type]);
+    if (!type) continue;
+    const group = c.group >= 0 ? norm(r[c.group]) : "";
+    const sku = c.sku >= 0 ? String(r[c.sku] ?? "").trim() : "";
+    const name = c.name >= 0 ? String(r[c.name] ?? "").trim() : "";
+    const sum = toNum(r[c.total]);
+    if (sum === 0) continue;
+    const qty = Math.abs(c.qty >= 0 ? toNum(r[c.qty]) : 0) || 1;
+    // Расходы в отчёте со знаком минус, доходы — с плюсом
+    const cost = -sum;
     const t = acc.target(sku, name);
-    if (/хранен|размещен/.test(type)) t.storage += cost;
-    else if (/продвиж|реклам|трафарет|клик|бонус|отзыв/.test(type))
-      t.ads += cost;
-    else if (/эквайринг/.test(type)) t.commission += cost;
-    else if (/штраф|недовложен|нарушен/.test(type)) t.fines += cost;
-    else if (/приемк|кросс-док|поставк/.test(type)) t.acceptance += cost;
-    else if (OZON_LOGISTICS.test(type) || /доставк/.test(type))
-      t.logistics += cost;
-    else t.other += cost;
+
+    if (/^продаж|^возврат/.test(group)) {
+      if (!sku) {
+        t.other += cost;
+        continue;
+      }
+      const row = acc.row(sku, name);
+      row.revenue += sum;
+      // Штуки считаем только по самой выручке, а не по баллам и доплатам
+      if (/^выручка|^возврат выручки|^за продажу или возврат/.test(type)) {
+        if (sum > 0) row.sold += qty;
+        else row.returned += qty;
+      }
+    } else if (/^вознаграждение/.test(group)) t.commission += cost;
+    else if (/^услуги доставки/.test(group)) t.logistics += cost;
+    else if (/^услуги (агентов|партнер)/.test(group)) {
+      if (/эквайринг/.test(type)) t.commission += cost;
+      else if (/размещен|хранен/.test(type)) t.storage += cost;
+      else t.logistics += cost;
+    } else if (/^услуги fbo/.test(group)) {
+      if (/размещен|хранен/.test(type)) t.storage += cost;
+      else t.acceptance += cost;
+    } else if (/^продвижение|реклам/.test(group)) t.ads += cost;
+    else if (/^другие услуги/.test(group)) {
+      if (/штраф|ошиб|нарушен|недовложен/.test(type)) t.fines += cost;
+      else t.other += cost;
+    } else if (/^компенсац|^прочие начисления/.test(group)) t.other += cost;
+    // Группа не указана или новая — разбираем по типу начисления
+    else classifyOzonCost(type, t, cost);
   }
 }
 
@@ -205,6 +296,8 @@ export function parseWorkbook(wb: XLSX.WorkBook, opts: ParseOptions): Report {
     const acc = new Acc();
     const body = rows.slice(hi + 1);
     if (mp === "wb") parseWb(body, headers, acc);
+    else if (headers.includes("группа услуг") || headers.includes("id начисления") || !headers.some((x) => x.includes("за продажу или возврат")))
+      parseOzonV2(body, headers, acc);
     else parseOzon(body, headers, acc);
     const parsed = acc.rows();
     if (parsed.length === 0)
@@ -225,8 +318,17 @@ export function parseWorkbook(wb: XLSX.WorkBook, opts: ParseOptions): Report {
   );
 }
 
-/** Excel или CSV. CSV читаем как текст UTF-8, иначе кириллица ломается. */
+/** Excel или CSV. CSV читаем как текст UTF-8, иначе кириллица ломается. ZIP (так WB отдаёт детализацию) — распаковываем. */
 export async function readWorkbook(file: File): Promise<XLSX.WorkBook> {
+  if (/\.zip$/i.test(file.name) || file.type === "application/zip" || file.type === "application/x-zip-compressed") {
+    const { default: JSZip } = await import("jszip");
+    const zip = await JSZip.loadAsync(await file.arrayBuffer());
+    const entry = Object.values(zip.files).find((f) => !f.dir && /\.(xlsx|xls|csv)$/i.test(f.name) && !f.name.startsWith("__MACOSX"));
+    if (!entry) throw new Error("В архиве нет файла Excel или CSV.");
+    return /\.csv$/i.test(entry.name)
+      ? XLSX.read((await entry.async("string")).replace(/^\uFEFF/, ""), { type: "string" })
+      : XLSX.read(await entry.async("arraybuffer"), { type: "array" });
+  }
   const isCsv = /\.csv$/i.test(file.name) || file.type === "text/csv";
   return isCsv
     ? XLSX.read((await file.text()).replace(/^﻿/, ""), { type: "string" })

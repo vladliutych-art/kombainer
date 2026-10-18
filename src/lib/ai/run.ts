@@ -1,7 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import { friendlyError, getApiKey, kimiJson } from "./server";
-import { readToken, refundUse, takeUse } from "../server/access";
+import { refundUse, takeUse } from "../server/access";
+import { currentUserId } from "../server/session";
 import type { AiResponse } from "./schemas";
 
 interface RunOptions<I, O> {
@@ -39,8 +40,8 @@ export async function runAi<I, O>(o: RunOptions<I, O>): Promise<Response> {
   const key = getApiKey();
   if (!key) return json({ ok: true, demo: true, data: o.demo(input), remaining: null });
 
-  // Нейросеть — только для одобренных в админке; остальным бесплатный демо-шаблон
-  const token = readToken(o.req);
+  // Нейросеть — только вошедшим через Telegram и одобренным в админке; остальным бесплатный демо-шаблон
+  const token = await currentUserId();
   const use = await takeUse(token);
   if (!use.ok) {
     if (use.reason === "no-access") return json({ ok: true, demo: true, locked: true, data: o.demo(input), remaining: null });
