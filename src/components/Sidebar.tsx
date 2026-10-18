@@ -104,7 +104,7 @@ export function Sidebar() {
             account === null && (
               <div className="rounded-lg bg-accent-soft p-3 text-xs text-[#6b4700]">
                 <p className="mb-2">Бета-версия. Без входа данные хранятся только в этом браузере.</p>
-                <TelegramLogin size="medium" />
+                <TelegramLogin small />
               </div>
             )
           )}

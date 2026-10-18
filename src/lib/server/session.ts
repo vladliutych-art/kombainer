@@ -15,6 +15,8 @@ const AUTH_MAX_AGE = 24 * 60 * 60;
 
 export const botToken = () => process.env.TELEGRAM_BOT_TOKEN ?? "";
 export const botUsername = () => (process.env.TELEGRAM_BOT_USERNAME ?? "").replace(/^@/, "");
+/** Числовой id бота — первая часть токена, он не секретный: нужен окну входа Telegram */
+export const botId = () => Number(botToken().split(":")[0]) || null;
 export const telegramConfigured = () => !!(botToken() && botUsername());
 
 export interface Account {

@@ -1,68 +1,92 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { CloudOff, Cloud, LogOut, Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CloudOff, Cloud, LogOut, Loader2, Send } from "lucide-react";
 import { useStore } from "@/lib/store";
 
 type TelegramUser = Record<string, string | number>;
 
 declare global {
   interface Window {
-    onKombainerTelegramAuth?: (user: TelegramUser) => void;
+    Telegram?: {
+      Login?: {
+        auth: (opts: { bot_id: number; request_access?: string }, cb: (user: TelegramUser | false) => void) => void;
+      };
+    };
   }
 }
 
-/** Официальная кнопка «Войти через Telegram». После входа страница перезагружается и подтягивает данные аккаунта. */
-export function TelegramLogin({ size = "large" }: { size?: "large" | "medium" | "small" }) {
-  const { bot } = useStore();
-  const box = useRef<HTMLDivElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!bot || !box.current) return;
-    window.onKombainerTelegramAuth = async (user) => {
-      setBusy(true);
-      setError(null);
-      try {
-        const res = await fetch("/api/auth/telegram", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(user),
-        });
-        const j = await res.json();
-        if (!j.ok) throw new Error(j.error);
-        window.location.reload();
-      } catch (e) {
-        setError(e instanceof Error && e.message ? e.message : "Не удалось войти. Попробуйте ещё раз.");
-        setBusy(false);
-      }
-    };
+/** Скрипт окна входа Telegram грузим один раз на всю страницу */
+let scriptPromise: Promise<void> | null = null;
+function loadTelegram() {
+  if (window.Telegram?.Login) return Promise.resolve();
+  scriptPromise ??= new Promise<void>((resolve, reject) => {
     const s = document.createElement("script");
     s.src = "https://telegram.org/js/telegram-widget.js?22";
     s.async = true;
-    s.setAttribute("data-telegram-login", bot);
-    s.setAttribute("data-size", size);
-    s.setAttribute("data-radius", "8");
-    s.setAttribute("data-userpic", "false");
-    s.setAttribute("data-onauth", "onKombainerTelegramAuth(user)");
-    const el = box.current;
-    el.innerHTML = "";
-    el.appendChild(s);
-    return () => {
-      el.innerHTML = "";
+    s.onload = () => resolve();
+    s.onerror = () => {
+      scriptPromise = null;
+      reject(new Error("Не удалось загрузить Telegram. Проверьте интернет."));
     };
-  }, [bot, size]);
+    document.head.appendChild(s);
+  });
+  return scriptPromise;
+}
 
-  if (!bot) return <p className="text-sm text-muted">Вход через Telegram скоро заработает.</p>;
+/** Кнопка «Войти через Telegram»: открывает официальное окно входа. После входа страница перезагружается и подтягивает данные аккаунта. */
+export function TelegramLogin({ small }: { small?: boolean }) {
+  const { botId } = useStore();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Заранее подгружаем скрипт: окно входа должно открыться сразу по нажатию, иначе браузер его заблокирует
+  useEffect(() => {
+    if (botId) loadTelegram().catch(() => {});
+  }, [botId]);
+
+  if (!botId) return <p className="text-sm text-muted">Вход через Telegram скоро заработает.</p>;
+
+  async function onAuth(user: TelegramUser | false) {
+    if (!user) return; // человек закрыл окно
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/auth/telegram", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(user),
+      });
+      const j = await res.json();
+      if (!j.ok) throw new Error(j.error);
+      window.location.reload();
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : "Не удалось войти. Попробуйте ещё раз.");
+      setBusy(false);
+    }
+  }
+
   return (
     <div>
-      <div ref={box} className={busy ? "pointer-events-none opacity-50" : ""} />
-      {busy && (
-        <p className="mt-2 flex items-center gap-1.5 text-sm text-muted">
-          <Loader2 className="h-4 w-4 animate-spin" /> Входим…
-        </p>
-      )}
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setError(null);
+          try {
+            if (!window.Telegram?.Login) await loadTelegram();
+            window.Telegram!.Login!.auth({ bot_id: botId }, onAuth);
+          } catch (e) {
+            setError(e instanceof Error ? e.message : "Не удалось открыть Telegram.");
+          }
+        }}
+        className={`inline-flex items-center justify-center gap-2 rounded-lg bg-[#2AABEE] font-semibold text-white transition hover:bg-[#229ED9] disabled:opacity-60 ${
+          small ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm"
+        }`}
+      >
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+        {busy ? "Входим…" : "Войти через Telegram"}
+      </button>
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}
     </div>
   );
