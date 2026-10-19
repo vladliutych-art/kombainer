@@ -476,9 +476,9 @@ export default function CardPage() {
           ref={sceneRef}
           photos={photos.photos}
           busyPhotoId={photos.bgBusy?.id ?? null}
-          onRemoveBg={(id) => {
-            const p = photos.photos.find((x) => x.id === id);
-            if (p) photos.removeBg(p);
+          onRemoveBg={async (id) => {
+            const p = photos.latest.current.find((x) => x.id === id);
+            return !!p && !!(await photos.removeBg(p));
           }}
           onUseAsBackground={(img, url) => {
             slidesRef.current?.setBackground(img, url);

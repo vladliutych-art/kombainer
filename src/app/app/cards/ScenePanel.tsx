@@ -29,7 +29,8 @@ export interface SceneHandle {
 interface Props {
   photos: ScenePhoto[];
   busyPhotoId: string | null;
-  onRemoveBg: (id: string) => void;
+  /** Убрать фон у фото. true — получилось */
+  onRemoveBg: (id: string) => Promise<boolean>;
   onUseAsBackground: (img: HTMLImageElement, url: string) => void;
   fileName: string;
 }
@@ -63,6 +64,11 @@ export const ScenePanel = forwardRef<SceneHandle, Props>(function ScenePanel({ p
     setError(null);
     setLocked(false);
     try {
+      // Без вырезанного товара в сцене будет белый прямоугольник — сначала убираем фон
+      if (photo && !photo.cutout && !(await onRemoveBg(photo.id))) {
+        setError("Не получилось убрать фон у фото, поэтому товар будет выглядеть прямоугольником. Попробуйте другое фото — лучше на белом фоне.");
+        return false;
+      }
       const res = await fetch("/api/ai/scene", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
