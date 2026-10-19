@@ -140,7 +140,7 @@ export default function UnitPage() {
       <div className="grid gap-5 lg:grid-cols-12">
         <Card className="lg:col-span-5">
           <h2 className="mb-3 font-bold">Товар</h2>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 items-end gap-3">
             <Field label={`Цена, ${c}`}><input {...num(i.price, setTop("price"))} /></Field>
             <Field label={`Себестоимость, ${c}`}><input {...num(i.cost, setTop("cost"))} /></Field>
             <Field label={`Упаковка, ${c}`}><input {...num(i.extra, setTop("extra"))} /></Field>

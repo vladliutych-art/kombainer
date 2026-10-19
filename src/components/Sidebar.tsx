@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { LayoutDashboard, Menu, X } from "lucide-react";
+import { BarChart3, LayoutDashboard, Menu, MessageSquareText, MoreHorizontal, PenLine, X } from "lucide-react";
 import { Logo } from "./Logo";
 import { MODULES, SETTINGS_MODULE } from "@/lib/modules";
 import { useStore } from "@/lib/store";
@@ -58,6 +58,40 @@ function NavLink({
   );
 }
 
+/** Нижнее меню на телефоне: главные разделы под большим пальцем */
+const TABS = [
+  { href: "/app", title: "Обзор", Icon: LayoutDashboard },
+  { href: "/app/profit", title: "Прибыль", Icon: BarChart3 },
+  { href: "/app/cards", title: "Карточка", Icon: PenLine },
+  { href: "/app/reviews", title: "Отзывы", Icon: MessageSquareText },
+];
+
+function BottomTabs({ menuOpen, onMore, badge }: { menuOpen: boolean; onMore: () => void; badge: number }) {
+  const path = usePathname();
+  const inTabs = TABS.some((t) => t.href === path);
+  const item = "flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold";
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Разделы">
+      <div className="flex">
+        {TABS.map(({ href, title, Icon }) => {
+          const active = path === href && !menuOpen;
+          return (
+            <Link key={href} href={href} className={`${item} ${active ? "text-accent" : "text-muted"}`}>
+              <Icon className="h-5 w-5" />
+              {title}
+            </Link>
+          );
+        })}
+        <button onClick={onMore} className={`${item} relative ${menuOpen || !inTabs ? "text-accent" : "text-muted"}`}>
+          <MoreHorizontal className="h-5 w-5" />
+          Ещё
+          {badge > 0 && <span className="absolute right-[calc(50%-20px)] top-1 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">{badge}</span>}
+        </button>
+      </div>
+    </nav>
+  );
+}
+
 export function Sidebar() {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
@@ -83,6 +117,14 @@ export function Sidebar() {
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </header>
+      <BottomTabs
+        menuOpen={open}
+        badge={unreadNews}
+        onMore={() => {
+          setOpen(!open);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+      />
       {open && (
         <div className="border-b border-border bg-surface p-3 lg:hidden">
           {nav}

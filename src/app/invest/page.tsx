@@ -126,7 +126,22 @@ export default function InvestPage() {
       </Section>
 
       <Section title="Конкуренты и наше отличие">
-        <div className={`${glass} overflow-x-auto`}>
+        {/* Телефон: карточки вместо широкой таблицы */}
+        <div className="flex flex-col gap-2 md:hidden">
+          {COMPETITORS.map(([n, p, w]) => (
+            <div key={n} className={`${glass} p-4`}>
+              <div className="font-semibold">{n}</div>
+              <div className="mt-0.5 text-sm">{p}</div>
+              <div className="mt-1 text-sm text-muted">{w}</div>
+            </div>
+          ))}
+          <div className="rounded-2xl border border-accent/60 bg-accent/[0.06] p-4">
+            <div className="font-extrabold text-accent">Комбайнер</div>
+            <div className="mt-0.5 text-sm font-semibold">от 19 BYN (~590 ₽)</div>
+            <div className="mt-1 text-sm">Все задачи продавца в одном месте, белорусские налоги, советы простым языком</div>
+          </div>
+        </div>
+        <div className={`${glass} hidden overflow-x-auto md:block`}>
           <table className="w-full min-w-[560px] text-sm">
             <thead className="text-left text-xs uppercase text-muted">
               <tr>

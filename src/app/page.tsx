@@ -85,8 +85,14 @@ export default function Home() {
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success sm:mt-0" /> Без регистрации. Отчёты считаются в вашем браузере и никуда не отправляются.
           </p>
           {/* Отступы по бокам: на телефоне узлы схемы иначе прижимаются к краям экрана */}
-          <div className="px-8 sm:px-10 lg:px-0">
+          <div className="px-6 sm:px-10 lg:px-0">
             <HeroDiagram />
+          </div>
+          {/* На телефоне подписи узлов не помещаются в схему — показываем их списком под ней */}
+          <div className="mx-auto mt-6 grid max-w-sm grid-cols-[1fr_auto_1fr] items-center gap-3 text-left text-sm lg:hidden">
+            <NodeList nodes={LEFT} />
+            <ArrowRight className="h-4 w-4 text-accent" />
+            <NodeList nodes={RIGHT} />
           </div>
         </section>
 
@@ -263,6 +269,24 @@ function trace(n: Node, i: number, side: -1 | 1) {
   const bendX = CX + side * (CHIP + 60 + Math.abs(i - 1.5) * 22);
   const midX = n.x + (bendX - n.x) * 0.3;
   return `M ${n.x} ${n.y} H ${midX} L ${bendX} ${pinY(i)} H ${chipX}`;
+}
+
+function NodeList({ nodes }: { nodes: Node[] }) {
+  return (
+    <ul className="flex flex-col gap-2">
+      {nodes.map((n) => {
+        const Icon = n.icon;
+        return (
+          <li key={n.label} className="flex items-center gap-2 text-[#cfe0d6]">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-white/12 bg-white/[0.05]">
+              {n.badge ? <span className={`text-[9px] font-extrabold ${n.badge.cls}`}>{n.badge.text}</span> : Icon && <Icon className="h-3.5 w-3.5" />}
+            </span>
+            <span className="leading-tight">{n.label}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 function HeroDiagram() {

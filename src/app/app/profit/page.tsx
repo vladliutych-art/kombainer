@@ -228,7 +228,7 @@ export default function ProfitPage() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
               <div>
                 <h2 className="font-bold">Товары</h2>
-                <span className="text-xs text-muted">Нажмите на строку — увидите все расходы и советы</span>
+                <span className="text-xs text-muted">Нажмите на товар — увидите все расходы и советы</span>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="secondary" onClick={() => setCostTools(!costTools)}>
@@ -239,7 +239,39 @@ export default function ProfitPage() {
                 </Button>
               </div>
             </div>
-            <div className="overflow-x-auto">
+            {/* Телефон: карточки вместо широкой таблицы */}
+            <ul className="divide-y divide-border md:hidden">
+              {products.map((p) => (
+                <li key={p.key} className={p.profit < 0 ? "bg-danger-soft/50" : ""}>
+                  <button className="flex w-full items-start gap-2 px-4 pb-2 pt-3 text-left" onClick={() => setExpanded(expanded === p.key ? null : p.key)}>
+                    {expanded === p.key ? <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-muted" /> : <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted" />}
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{p.name || p.sku}</span>
+                      <span className="text-xs text-muted">
+                        <span className={`mr-1.5 rounded px-1.5 py-0.5 font-semibold ${p.marketplace === "wb" ? "bg-[#a855f7]/15 text-[#d8a4ff]" : "bg-[#3b82f6]/15 text-[#8fb8ff]"}`}>
+                          {p.marketplace === "wb" ? "WB" : "Ozon"}
+                        </span>
+                        {p.netQty} шт · продажи {m(p.revenue)}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className={`num block font-bold ${p.profit < 0 ? "text-danger" : "text-success"}`}>{m(p.profit)}</span>
+                      <span className="num block text-xs text-muted">маржа {pct(p.margin)}</span>
+                    </span>
+                  </button>
+                  <div className="flex items-center justify-between gap-3 px-4 pb-3 pl-10 text-sm">
+                    <span className="whitespace-nowrap text-muted">Себестоимость, шт</span>
+                    <CostInput value={p.costPrice} currency={cur} onChange={(v) => setCost(p.key, v)} />
+                  </div>
+                  {expanded === p.key && (
+                    <div className="border-t border-border bg-background px-4 py-4">
+                      <Breakdown p={p} currency={cur} settings={settings} />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[960px] text-sm">
                 <thead className="bg-background text-left text-xs uppercase tracking-wide text-muted">
                   <tr>

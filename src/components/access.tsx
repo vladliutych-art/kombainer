@@ -72,7 +72,7 @@ export function AccessCard({ compact }: { compact?: boolean }) {
     <div className="rounded-lg border border-accent bg-accent-soft/60 p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <KeyRound className="h-4 w-4 shrink-0 text-accent-ink" />
-        <span className="flex-1 text-accent-ink">
+        <span className="min-w-[13rem] flex-1 text-accent-ink">
           {state.status === "rejected" ? (
             <>
               <b>Прошлая заявка отклонена.</b> Можно отправить новую.

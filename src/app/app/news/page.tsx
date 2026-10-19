@@ -54,21 +54,22 @@ export default function NewsPage() {
         }
       />
 
-      <div className="mb-5 grid gap-4 md:grid-cols-3">
-        <Card>
+      {/* На телефоне итоги компактнее: две плашки в ряд, «Бьёт по прибыли» — строкой ниже */}
+      <div className="mb-5 grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-4">
+        <Card className="max-md:p-3!">
           <div className="text-xs font-semibold uppercase text-muted">Касается вас</div>
-          <div className="mt-1 text-2xl font-extrabold">{mine.length} изменений</div>
-          <div className="text-sm text-muted">
+          <div className="mt-1 text-xl font-extrabold md:text-2xl">{mine.length} изменений</div>
+          <div className="hidden text-sm text-muted md:block">
             {settings.country === "BY" ? "Беларусь" : "Россия"}
             {reports.length ? ` · ${Array.from(new Set(reports.map((r) => (r.marketplace === "wb" ? "WB" : "Ozon")))).join(" и ")} по вашим отчётам` : " · все площадки"}
           </div>
           {unread.length > 0 && <div className="mt-2 inline-block rounded-full bg-danger px-2 py-0.5 text-xs font-bold text-white">Новых: {unread.length}</div>}
         </Card>
-        <Card className={totalHit > 0 ? "border-danger/30" : ""}>
+        <Card className={`order-last col-span-2 max-md:p-3! md:order-none md:col-span-1 ${totalHit > 0 ? "border-danger/30" : ""}`}>
           <div className="text-xs font-semibold uppercase text-muted">Бьёт по прибыли</div>
           {reports.length ? (
             <>
-              <div className="num mt-1 text-2xl font-extrabold text-danger">≈ −{money(totalHit, cur)}</div>
+              <div className="num mt-1 text-xl font-extrabold text-danger md:text-2xl">≈ −{money(totalHit, cur)}</div>
               <div className="text-sm text-muted">
                 {hits.length} {hits.length === 1 ? "изменение" : "изменения"} — за период ваших отчётов, при обычных настройках расчёта
               </div>
@@ -82,17 +83,17 @@ export default function NewsPage() {
             </div>
           )}
         </Card>
-        <Card>
+        <Card className="max-md:p-3!">
           <div className="flex items-center gap-1.5 text-xs font-semibold uppercase text-muted">
             <ListChecks className="h-4 w-4" /> Список дел
           </div>
-          <div className="mt-1 text-2xl font-extrabold">
+          <div className="mt-1 text-xl font-extrabold md:text-2xl">
             {todoDone} из {todos.length}
           </div>
           <div className="mt-2 h-2 rounded-full bg-background">
             <div className="h-2 rounded-full bg-success" style={{ width: `${todos.length ? (todoDone / todos.length) * 100 : 0}%` }} />
           </div>
-          <div className="mt-1 text-xs text-muted">Отмечайте «Сделано» в карточках ниже</div>
+          <div className="mt-1 hidden text-xs text-muted md:block">Отмечайте «Сделано» в карточках ниже</div>
         </Card>
       </div>
 
