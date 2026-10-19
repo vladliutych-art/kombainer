@@ -41,3 +41,43 @@ body {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* Тёмная витрина (главная, инвесторам): те же названия цветов, другие значения */
+.theme-dark {
+  --background: #060b08;
+  --surface: rgba(255, 255, 255, 0.035);
+  --foreground: #edf3ef;
+  --muted: #94a39a;
+  --border: rgba(255, 255, 255, 0.09);
+  --brand: #4cc98a;
+  --brand-soft: rgba(76, 201, 138, 0.12);
+  --accent: #f2b33d;
+  --accent-soft: rgba(242, 179, 61, 0.12);
+  --danger: #f07a62;
+  --danger-soft: rgba(240, 122, 98, 0.12);
+  --success: #4cc98a;
+  background: var(--background);
+  color: var(--foreground);
+  color-scheme: dark;
+}
+
+/* Бегущие импульсы по линиям схемы на первом экране */
+@keyframes kmb-pulse {
+  from { stroke-dashoffset: 1000; }
+  to { stroke-dashoffset: 0; }
+}
+.kmb-pulse {
+  stroke-dasharray: 70 930;
+  animation: kmb-pulse 4.5s linear infinite;
+}
+@keyframes kmb-glow {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+.kmb-glow {
+  animation: kmb-glow 4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kmb-pulse { animation: none; stroke-dasharray: none; opacity: 0.35; }
+  .kmb-glow { animation: none; }
+}
