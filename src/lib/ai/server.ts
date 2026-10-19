@@ -54,9 +54,9 @@ export async function kimiJson(key: string, messages: ChatMessage[]): Promise<st
 }
 
 /** IP посетителя — для защиты от спама заявками и подбора пароля. */
+/** Адрес посетителя. На Vercel x-real-ip ставит сама платформа — с клиента его не подделать */
 export function clientId(req: Request) {
-  const fwd = req.headers.get("x-forwarded-for");
-  return fwd?.split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
+  return req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
 }
 
 export function friendlyError(e: unknown): string {
