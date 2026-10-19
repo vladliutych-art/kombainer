@@ -353,7 +353,7 @@ function ReviewCard({
             key={t.id}
             onClick={() => onTemplate(t)}
             className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-              t.id === suggested ? "bg-accent-soft text-[#8a5a00] ring-1 ring-accent" : "border border-border hover:bg-brand-soft"
+              t.id === suggested ? "bg-accent-soft text-accent-ink ring-1 ring-accent" : "border border-border hover:bg-brand-soft"
             }`}
             title={t.friendly}
           >
@@ -375,7 +375,7 @@ function ReviewCard({
       {issues.length > 0 && (
         <ul className="mt-2 flex flex-col gap-1 text-xs">
           {issues.map((i) => (
-            <li key={i.text} className={`flex items-start gap-1.5 ${i.level === "error" ? "text-danger" : "text-[#8a5a00]"}`}>
+            <li key={i.text} className={`flex items-start gap-1.5 ${i.level === "error" ? "text-danger" : "text-accent-ink"}`}>
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {i.text}
             </li>
           ))}

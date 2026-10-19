@@ -18,10 +18,10 @@ export default async function ComingSoon({
 
   return (
     <div className="mx-auto max-w-2xl pt-10 text-center">
-      <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl bg-accent-soft text-[#8a5a00]">
+      <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl bg-accent-soft text-accent-ink">
         <Icon className="h-8 w-8" />
       </div>
-      <span className="rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold uppercase text-[#8a5a00]">
+      <span className="rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold uppercase text-accent-ink">
         В разработке
       </span>
       <h1 className="mt-4 text-3xl font-extrabold">{m.title}</h1>

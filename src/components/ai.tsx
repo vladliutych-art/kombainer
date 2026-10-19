@@ -50,7 +50,7 @@ export function StatusNote({ demo, remaining, locked }: { demo: boolean; remaini
   if (demo && locked) return <AccessCard compact />;
   if (demo)
     return (
-      <div className="flex items-start gap-2 rounded-lg bg-accent-soft p-3 text-sm text-[#6b4700]">
+      <div className="flex items-start gap-2 rounded-lg bg-accent-soft p-3 text-sm text-accent-ink">
         <Info className="mt-0.5 h-4 w-4 shrink-0" />
         <div>
           <b>Генерация в стадии доработки.</b> Сейчас показан пример-шаблон по вашим данным. Скоро здесь будет уникальный текст от ИИ.

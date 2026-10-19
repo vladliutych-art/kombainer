@@ -148,8 +148,8 @@ export default function UnitPage() {
           <h2 className="mb-3 mt-6 font-bold">Условия площадок</h2>
           <div className="grid grid-cols-[1fr_1fr_1fr] items-center gap-x-3 gap-y-2 text-sm">
             <span />
-            <span className="font-semibold text-[#7e22ce]">Wildberries</span>
-            <span className="font-semibold text-[#1d4ed8]">Ozon</span>
+            <span className="font-semibold text-[#d8a4ff]">Wildberries</span>
+            <span className="font-semibold text-[#8fb8ff]">Ozon</span>
             {(
               [
                 ["commissionPct", "Комиссия, %"],

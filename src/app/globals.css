@@ -1,18 +1,22 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f7f6f2;
-  --surface: #ffffff;
-  --foreground: #1c1f1a;
-  --muted: #6b6f66;
-  --border: #e4e2da;
-  --brand: #1f4d3a;
-  --brand-soft: #e6efe9;
+  /* Весь сайт тёмный. Кабинет — спокойные сплошные поверхности, витрина (.theme-dark) — стекло и свечение */
+  --background: #0b110d;
+  --surface: #121a15;
+  --foreground: #e8efea;
+  --muted: #93a39a;
+  --border: #232e28;
+  --brand: #2f9466;
+  --brand-soft: rgba(76, 201, 138, 0.12);
   --accent: #f2b33d;
-  --accent-soft: #fdf3dc;
-  --danger: #c2412d;
-  --danger-soft: #fbe9e5;
-  --success: #2f7d4f;
+  --accent-soft: rgba(242, 179, 61, 0.12);
+  /* Текст на жёлтых подсказках */
+  --accent-ink: #f2c96b;
+  --danger: #ef7b63;
+  --danger-soft: rgba(239, 123, 99, 0.13);
+  --success: #4cc98a;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -25,6 +29,7 @@
   --color-brand-soft: var(--brand-soft);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-success: var(--success);
@@ -56,6 +61,7 @@ body {
   --danger: #f07a62;
   --danger-soft: rgba(240, 122, 98, 0.12);
   --success: #4cc98a;
+  --accent-ink: #f2c96b;
   background: var(--background);
   color: var(--foreground);
   color-scheme: dark;

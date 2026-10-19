@@ -40,7 +40,7 @@ function NavLink({
       <Icon className="h-4 w-4 shrink-0" />
       <span className="flex-1">{title}</span>
       {soon && (
-        <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${active ? "bg-white/20" : "bg-accent-soft text-[#8a5a00]"}`}>
+        <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${active ? "bg-white/20" : "bg-accent-soft text-accent-ink"}`}>
           скоро
         </span>
       )}
@@ -102,7 +102,7 @@ export function Sidebar() {
             <AccountStatus compact />
           ) : (
             account === null && (
-              <div className="rounded-lg bg-accent-soft p-3 text-xs text-[#6b4700]">
+              <div className="rounded-lg bg-accent-soft p-3 text-xs text-accent-ink">
                 <p className="mb-2">Бета-версия. Без входа данные хранятся только в этом браузере.</p>
                 <TelegramLogin small />
               </div>

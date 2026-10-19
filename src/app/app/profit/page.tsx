@@ -267,7 +267,7 @@ export default function ProfitPage() {
                             <div>
                               <div className="font-semibold">{p.name || p.sku}</div>
                               <div className="text-xs text-muted">
-                                <span className={`mr-1.5 rounded px-1.5 py-0.5 font-semibold ${p.marketplace === "wb" ? "bg-[#f3e8ff] text-[#7e22ce]" : "bg-[#e0ecff] text-[#1d4ed8]"}`}>
+                                <span className={`mr-1.5 rounded px-1.5 py-0.5 font-semibold ${p.marketplace === "wb" ? "bg-[#a855f7]/15 text-[#d8a4ff]" : "bg-[#3b82f6]/15 text-[#8fb8ff]"}`}>
                                   {p.marketplace === "wb" ? "WB" : "Ozon"}
                                 </span>
                                 {p.sku}
@@ -470,7 +470,7 @@ function CostTools({
 
 function Alert({ children, soft }: { children: React.ReactNode; soft?: boolean }) {
   return (
-    <div className={`flex items-start gap-2 rounded-lg p-3 text-sm ${soft ? "bg-accent-soft text-[#6b4700]" : "bg-danger-soft text-danger"}`}>
+    <div className={`flex items-start gap-2 rounded-lg p-3 text-sm ${soft ? "bg-accent-soft text-accent-ink" : "bg-danger-soft text-danger"}`}>
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
       <div>{children}</div>
     </div>
@@ -506,16 +506,16 @@ function CostInput({ value, currency, onChange }: { value: number | null; curren
 }
 
 const FLOW_COLORS: Record<string, string> = {
-  commission: "#7c6f9b",
-  logistics: "#4f7cac",
+  commission: "#9d8fd0",
+  logistics: "#6f9fd6",
   storage: "#6aa1a0",
-  fines: "#c2412d",
+  fines: "#ef7b63",
   acceptance: "#9aa36b",
   ads: "#d08b3e",
   other: "#a39b8b",
-  cost: "#5b5b5b",
+  cost: "#8a918c",
   tax: "#b6a16b",
-  profit: "#2f7d4f",
+  profit: "#4cc98a",
 };
 
 function MoneyFlow({ summary, currency }: { summary: ReturnType<typeof calculate>["summary"]; currency: Currency }) {
@@ -563,15 +563,15 @@ function ProfitChart({ products, currency }: { products: ProductResult[]; curren
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={{ left: 8, right: 16, top: 4, bottom: 4 }}>
           <XAxis type="number" hide />
-          <YAxis type="category" dataKey="name" width={190} tick={{ fontSize: 12, fill: "#4a4d46" }} axisLine={false} tickLine={false} />
+          <YAxis type="category" dataKey="name" width={190} tick={{ fontSize: 12, fill: "#b9c6be" }} axisLine={false} tickLine={false} />
           <Tooltip
-            cursor={{ fill: "#f0efe9" }}
+            cursor={{ fill: "rgba(255,255,255,0.05)" }}
             formatter={(v: number) => [money(v, currency), "Прибыль"]}
-            contentStyle={{ borderRadius: 8, border: "1px solid #e4e2da", fontSize: 13 }}
+            contentStyle={{ borderRadius: 8, border: "1px solid #232e28", background: "#121a15", color: "#e8efea", fontSize: 13 }}
           />
           <Bar dataKey="profit" radius={[0, 4, 4, 0]}>
             {data.map((d, i) => (
-              <Cell key={i} fill={d.profit >= 0 ? "#2f7d4f" : "#c2412d"} />
+              <Cell key={i} fill={d.profit >= 0 ? "#4cc98a" : "#ef7b63"} />
             ))}
           </Bar>
         </BarChart>
@@ -625,7 +625,7 @@ function Breakdown({ p, currency, settings }: { p: ProductResult; currency: Curr
 
 const ADVICE_STYLE: Record<Advice["tone"], string> = {
   bad: "border-danger/30 bg-danger-soft text-danger",
-  warn: "border-accent/40 bg-accent-soft text-[#6b4700]",
+  warn: "border-accent/40 bg-accent-soft text-accent-ink",
   info: "border-border bg-surface text-foreground",
 };
 
@@ -667,16 +667,16 @@ function EmptyState({ onDemo, onUpload }: { onDemo: () => void; onUpload: () => 
           </li>
         </ol>
         <div className="mt-5 grid gap-3 md:grid-cols-2">
-          <div className="rounded-lg bg-[#f3e8ff]/60 p-3 text-sm">
-            <div className="font-bold text-[#7e22ce]">Где взять отчёт Wildberries</div>
+          <div className="rounded-lg bg-[#a855f7]/10 p-3 text-sm">
+            <div className="font-bold text-[#d8a4ff]">Где взять отчёт Wildberries</div>
             <ol className="mt-1 list-decimal pl-4 text-muted">
               <li>Личный кабинет продавца → «Финансовые отчёты».</li>
               <li>Выберите неделю (или несколько).</li>
               <li>Откройте отчёт → «Детализация» → скачайте в Excel.</li>
             </ol>
           </div>
-          <div className="rounded-lg bg-[#e0ecff]/60 p-3 text-sm">
-            <div className="font-bold text-[#1d4ed8]">Где взять отчёт Ozon</div>
+          <div className="rounded-lg bg-[#3b82f6]/10 p-3 text-sm">
+            <div className="font-bold text-[#8fb8ff]">Где взять отчёт Ozon</div>
             <ol className="mt-1 list-decimal pl-4 text-muted">
               <li>Личный кабинет → «Финансы» → «Начисления».</li>
               <li>Выберите период, например прошлый месяц.</li>

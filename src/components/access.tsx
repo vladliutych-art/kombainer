@@ -71,8 +71,8 @@ export function AccessCard({ compact }: { compact?: boolean }) {
   return (
     <div className="rounded-lg border border-accent bg-accent-soft/60 p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <KeyRound className="h-4 w-4 shrink-0 text-[#8a5a00]" />
-        <span className="flex-1 text-[#6b4700]">
+        <KeyRound className="h-4 w-4 shrink-0 text-accent-ink" />
+        <span className="flex-1 text-accent-ink">
           {state.status === "rejected" ? (
             <>
               <b>Прошлая заявка отклонена.</b> Можно отправить новую.
@@ -92,7 +92,7 @@ export function AccessCard({ compact }: { compact?: boolean }) {
       {open &&
         (guest ? (
           <div className="mt-3">
-            <p className="mb-2 text-[#6b4700]">Войдите через Telegram — заявка отправится от вашего имени, а данные кабинета сохранятся в аккаунте.</p>
+            <p className="mb-2 text-accent-ink">Войдите через Telegram — заявка отправится от вашего имени, а данные кабинета сохранятся в аккаунте.</p>
             <TelegramLogin />
           </div>
         ) : (
@@ -117,7 +117,7 @@ export function AccessCard({ compact }: { compact?: boolean }) {
 
 function Box({ tone, icon, children }: { tone: "good" | "wait"; icon: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className={`flex items-start gap-2 rounded-lg p-3 text-sm ${tone === "good" ? "bg-brand-soft text-brand" : "bg-accent-soft text-[#6b4700]"}`}>
+    <div className={`flex items-start gap-2 rounded-lg p-3 text-sm ${tone === "good" ? "bg-brand-soft text-brand" : "bg-accent-soft text-accent-ink"}`}>
       <span className="mt-0.5 shrink-0">{icon}</span>
       <div>{children}</div>
     </div>

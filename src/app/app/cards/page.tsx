@@ -366,7 +366,7 @@ export default function CardPage() {
                     <button
                       onClick={() => photos.removeBg(p)}
                       disabled={p.cutout || !!photos.bgBusy}
-                      className="absolute inset-x-1 bottom-1 inline-flex items-center justify-center gap-1 rounded bg-white/90 px-1 py-0.5 text-[11px] font-semibold disabled:opacity-70"
+                      className="absolute inset-x-1 bottom-1 inline-flex items-center justify-center gap-1 rounded bg-black/65 px-1 py-0.5 text-[11px] font-semibold text-white disabled:opacity-70"
                     >
                       <Eraser className="h-3 w-3" /> {photos.bgBusy?.id === p.id ? photos.bgBusy.progress : p.cutout ? "Фон убран" : "Убрать фон"}
                     </button>

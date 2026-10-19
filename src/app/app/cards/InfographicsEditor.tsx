@@ -215,7 +215,7 @@ export const InfographicsEditor = forwardRef<InfographicsHandle, Props>(function
               {lintIssues.length > 0 ? (
                 <ul className="flex flex-col gap-1 rounded-lg bg-danger-soft/60 p-2.5 text-xs">
                   {lintIssues.map((i) => (
-                    <li key={i.where + i.text} className={`flex items-start gap-1.5 ${i.level === "error" ? "text-danger" : "text-[#8a5a00]"}`}>
+                    <li key={i.where + i.text} className={`flex items-start gap-1.5 ${i.level === "error" ? "text-danger" : "text-accent-ink"}`}>
                       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> <span><b>{i.where}:</b> {i.text}</span>
                     </li>
                   ))}

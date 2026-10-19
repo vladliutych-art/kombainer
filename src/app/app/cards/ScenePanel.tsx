@@ -176,7 +176,7 @@ export const ScenePanel = forwardRef<SceneHandle, Props>(function ScenePanel({ p
               </Field>
             )}
             {photo && !photo.cutout && (
-              <div className="rounded-lg bg-accent-soft p-2.5 text-xs text-[#6b4700]">
+              <div className="rounded-lg bg-accent-soft p-2.5 text-xs text-accent-ink">
                 Уберите фон у фото — тогда товар встанет в сцену естественно.
                 <div className="mt-2">
                   <Button variant="secondary" onClick={() => onRemoveBg(photo.id)} disabled={busyPhotoId === photo.id}>

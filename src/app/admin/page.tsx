@@ -98,7 +98,7 @@ export default function AdminPage() {
         Сегодня сгенерировано на сайте: <b>{data.globalToday}</b> из {data.globalLimit}.
       </p>
       {!data.database && (
-        <div className="mt-3 rounded-lg bg-accent-soft p-3 text-sm text-[#6b4700]">
+        <div className="mt-3 rounded-lg bg-accent-soft p-3 text-sm text-accent-ink">
           База данных не подключена — заявки хранятся временно и пропадут при перезапуске сервера.
         </div>
       )}

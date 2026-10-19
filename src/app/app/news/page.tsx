@@ -166,7 +166,7 @@ function ChangeCard({ c, isNew, done, onRead, onToggleDone }: { c: PlatformChang
         </span>
       </label>
       {c.caveat && (
-        <div className="mt-2 flex items-start gap-2 text-xs text-[#6b4700]">
+        <div className="mt-2 flex items-start gap-2 text-xs text-accent-ink">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {c.caveat}
         </div>
       )}

@@ -148,7 +148,7 @@ export default function AppHome() {
 }
 
 function Reminder({ href, tone, icon, children }: { href: string; tone: "bad" | "warn" | "info"; icon: React.ReactNode; children: React.ReactNode }) {
-  const cls = { bad: "bg-danger-soft text-danger", warn: "bg-accent-soft text-[#6b4700]", info: "bg-brand-soft text-brand" }[tone];
+  const cls = { bad: "bg-danger-soft text-danger", warn: "bg-accent-soft text-accent-ink", info: "bg-brand-soft text-brand" }[tone];
   return (
     <Link href={href} className={`flex items-center gap-2 rounded-lg p-3 text-sm font-medium hover:opacity-90 ${cls}`}>
       {icon}
