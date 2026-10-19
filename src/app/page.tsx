@@ -4,23 +4,15 @@ import { Logo } from "@/components/Logo";
 import { MODULES } from "@/lib/modules";
 
 const PAINS = [
-  { title: "«Продал на 100 000 — на счёт пришло 65 000»", text: "Комиссии, логистика, хранение, штрафы и реклама приходят разными отчётами. Комбайнер собирает их в одну понятную цифру по каждому товару." },
-  { title: "Выручку считают прибылью", text: "Чистую прибыль отслеживает лишь каждый пятый селлер. Остальные узнают об убытке, когда заканчиваются деньги." },
-  { title: "Правила меняются каждый месяц", text: "Новые оферты, штрафы и тарифы. Мы показываем изменения простым языком и считаем, сколько они стоят именно вам." },
+  { title: "«Продал на 100 000 — на счёт пришло 65 000»", text: "Сводим все удержания в одну цифру по каждому товару." },
+  { title: "Выручку считают прибылью", text: "Чистую прибыль знает лишь каждый пятый селлер." },
+  { title: "Правила меняются каждый месяц", text: "Объясняем изменения просто и считаем, сколько они стоят вам." },
 ];
 
-const MODULE_POINTS: Record<string, string[]> = {
-  profit: ["Прибыль по каждому товару", "Товары в минусе и что с ними делать", "Выгрузка в Excel для бухгалтера"],
-  unit: ["WB и Ozon рядом", "Цена под нужную маржу", "Наборы условий по категориям"],
-  cards: ["Тексты из любого описания", "Товар в ИИ-сцене и 5 слайдов", "Всё одним архивом за минуту"],
-  reviews: ["Шаблоны на позитив бесплатно", "ИИ отвечает на жалобы", "Загрузка отзывов файлом"],
-  news: ["Только то, что касается вас", "Сколько стоит вам изменение", "Чек-лист дел"],
-};
-
 const STEPS = [
-  { n: "1", title: "Скачайте отчёт", text: "Из личного кабинета WB или Ozon — за минуту, инструкция внутри." },
-  { n: "2", title: "Перетащите файл", text: "Комбайнер сам поймёт площадку и валюту и разложит все расходы по товарам." },
-  { n: "3", title: "Действуйте", text: "Получите главный вывод, минимальные цены для убыточных товаров и список дел." },
+  { n: "1", title: "Скачайте отчёт", text: "Из кабинета WB или Ozon за минуту." },
+  { n: "2", title: "Перетащите файл", text: "Площадку и валюту определим сами." },
+  { n: "3", title: "Действуйте", text: "Получите вывод, нужные цены и список дел." },
 ];
 
 const FAQ = [
@@ -70,8 +62,7 @@ export default function Home() {
             Один комбайн для всей <span className="bg-gradient-to-r from-[#7fe0ad] to-accent bg-clip-text text-transparent">работы селлера</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-base text-muted md:text-lg">
-            Узнайте, сколько на самом деле зарабатывает каждый товар, найдите позиции в минусе, посчитайте новинку до закупки,
-            сделайте карточку и инфографику и ответьте на отзывы — в одном кабинете.
+            Прибыль по каждому товару, карточки с ИИ и ответы на отзывы — в одном кабинете для WB и Ozon.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link href="/app?demo=1" className={pillPrimary}>
@@ -82,18 +73,16 @@ export default function Home() {
             </Link>
           </div>
           <p className="mt-5 flex items-start justify-center gap-2 text-sm text-muted sm:items-center">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success sm:mt-0" /> Без регистрации. Отчёты считаются в вашем браузере и никуда не отправляются.
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success sm:mt-0" /> Без регистрации. Отчёты не покидают ваш браузер.
           </p>
           {/* Отступы по бокам: на телефоне узлы схемы иначе прижимаются к краям экрана */}
           <div className="px-6 sm:px-10 lg:px-0">
             <HeroDiagram />
           </div>
-          {/* На телефоне подписи узлов не помещаются в схему — показываем их списком под ней */}
-          <div className="mx-auto mt-6 grid max-w-sm grid-cols-[1fr_auto_1fr] items-center gap-3 text-left text-sm lg:hidden">
-            <NodeList nodes={LEFT} />
-            <ArrowRight className="h-4 w-4 text-accent" />
-            <NodeList nodes={RIGHT} />
-          </div>
+          {/* На телефоне подписи узлов не помещаются в схему — одна строка вместо них */}
+          <p className="mt-6 text-sm font-semibold text-[#cfe0d6] lg:hidden">
+            WB и Ozon <span className="text-accent">→</span> Комбайнер <span className="text-accent">→</span> прибыль, карточки, отзывы
+          </p>
         </section>
 
         <section className="mx-auto grid max-w-6xl gap-4 px-4 py-12 md:grid-cols-3">
@@ -115,23 +104,22 @@ export default function Home() {
                 <Link
                   key={m.slug}
                   href={m.href}
-                  className={`${glass} group flex flex-col p-6 transition hover:border-accent/40 hover:shadow-[0_0_40px_-12px_rgba(242,179,61,0.45)]`}
+                  className={`${glass} group flex items-center gap-4 p-4 transition hover:border-accent/40 hover:shadow-[0_0_40px_-12px_rgba(242,179,61,0.45)] sm:flex-col sm:items-start sm:gap-0 sm:p-5`}
                 >
-                  <div className="flex items-center justify-between">
+                  {/* Телефон: иконка слева от текста; шире — сверху */}
+                  <div className="flex shrink-0 items-center justify-between sm:w-full">
                     <span className="grid h-11 w-11 place-items-center rounded-xl border border-white/10 bg-gradient-to-b from-white/[0.08] to-white/[0.02] text-brand">
                       <Icon className="h-5 w-5" />
                     </span>
-                    {m.beta && <span className="rounded-full border border-accent/30 px-2 py-0.5 text-[11px] font-semibold text-accent">Бета</span>}
+                    {m.beta && <span className="hidden rounded-full border border-accent/30 px-2 py-0.5 text-[11px] font-semibold text-accent sm:inline">Бета</span>}
                   </div>
-                  <h3 className="mt-5 text-lg font-bold group-hover:text-accent">{m.title}</h3>
-                  <p className="mt-1 text-sm text-muted">{m.description}</p>
-                  <ul className="mt-4 flex flex-col gap-1.5 text-sm">
-                    {(MODULE_POINTS[m.slug] ?? []).map((p) => (
-                      <li key={p} className="flex items-start gap-2">
-                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" /> {p}
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="min-w-0">
+                    <h3 className="flex items-center gap-2 text-lg font-bold group-hover:text-accent sm:mt-4">
+                      {m.title}
+                      {m.beta && <span className="rounded-full border border-accent/30 px-1.5 py-0.5 text-[10px] font-semibold text-accent sm:hidden">Бета</span>}
+                    </h3>
+                    <p className="mt-0.5 text-sm text-muted sm:mt-1">{m.short}</p>
+                  </div>
                 </Link>
               );
             })}
@@ -271,24 +259,6 @@ function trace(n: Node, i: number, side: -1 | 1) {
   return `M ${n.x} ${n.y} H ${midX} L ${bendX} ${pinY(i)} H ${chipX}`;
 }
 
-function NodeList({ nodes }: { nodes: Node[] }) {
-  return (
-    <ul className="flex flex-col gap-2">
-      {nodes.map((n) => {
-        const Icon = n.icon;
-        return (
-          <li key={n.label} className="flex items-center gap-2 text-[#cfe0d6]">
-            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-white/12 bg-white/[0.05]">
-              {n.badge ? <span className={`text-[9px] font-extrabold ${n.badge.cls}`}>{n.badge.text}</span> : Icon && <Icon className="h-3.5 w-3.5" />}
-            </span>
-            <span className="leading-tight">{n.label}</span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 function HeroDiagram() {
   const nodes = [
     ...LEFT.map((n, i) => ({ n, i, side: -1 as const })),
@@ -327,7 +297,7 @@ function HeroDiagram() {
 
       {/* Центральный блок — сам Комбайнер */}
       <div
-        className="absolute flex flex-col items-center justify-center gap-2 rounded-2xl border border-white/15 bg-gradient-to-b from-[#17271e] to-[#0a120d] shadow-[0_0_70px_-10px_rgba(76,201,138,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]"
+        className="absolute flex origin-center scale-[1.8] flex-col items-center justify-center gap-1 rounded-2xl border sm:scale-125 md:gap-2 lg:scale-100 border-white/15 bg-gradient-to-b from-[#17271e] to-[#0a120d] shadow-[0_0_70px_-10px_rgba(76,201,138,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]"
         style={{ left: `${((CX - CHIP) / 1000) * 100}%`, top: `${((CY - 64) / 440) * 100}%`, width: `${((CHIP * 2) / 1000) * 100}%`, height: `${(128 / 440) * 100}%` }}
       >
         <span className="grid aspect-square w-[42%] place-items-center rounded-xl bg-accent text-[#1f4d3a] shadow-[0_0_26px_-4px_rgba(242,179,61,0.95)]">
@@ -338,7 +308,7 @@ function HeroDiagram() {
             <path d="M5 12V7h6l2 5" />
           </svg>
         </span>
-        <span className="hidden text-sm font-bold tracking-wide md:block">Комбайнер</span>
+        <span className="text-[7px] font-bold tracking-wide sm:text-[9px] md:text-sm">Комбайнер</span>
       </div>
 
       {nodes.map(({ n, side }) => {
